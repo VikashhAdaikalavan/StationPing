@@ -18,6 +18,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -158,7 +166,12 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
             val barHeight = 56.dp
             val bottomGap = 12.dp
             val clearance = if (showBar) barHeight + bottomGap else 0.dp
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).windowInsetsPadding(bottomInset)
+            val backdrop = if (showBar && android.os.Build.VERSION.SDK_INT >= 31) rememberGraphicsLayer() else null
+            val capture = if (backdrop == null) Modifier else Modifier.drawWithContent {
+                backdrop.record { this@drawWithContent.drawContent() }
+                drawLayer(backdrop)
+            }
+            Column(Modifier.fillMaxSize().then(capture).verticalScroll(scroll).windowInsetsPadding(bottomInset)
                 .padding(horizontal = 24.dp).padding(bottom = 24.dp + clearance), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (page != "home") IconButton(onClick = { page = "home" }) {
@@ -303,10 +316,23 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                         .windowInsetsPadding(bottomInset)
                         .padding(horizontal = 20.dp).padding(bottom = bottomGap).height(barHeight),
                     shape = pill,
-                    color = colors.background,
+                    color = Color.Transparent,
                     border = BorderStroke(1.dp, if (dark) colors.outlineVariant else colors.primary),
                     shadowElevation = 8.dp
                 ) {
+                    // Blur only the slice of the scrolling page behind the pill.
+                    if (backdrop != null) {
+                        Box(Modifier.fillMaxSize().graphicsLayer {
+                            renderEffect = BlurEffect(10.dp.toPx(), 10.dp.toPx(), TileMode.Clamp)
+                        }.drawBehind {
+                            drawRect(colors.background)
+                            val top = backdrop.size.height - size.height - bottomGap.toPx() - bottomInset.getBottom(this)
+                            translate((size.width - backdrop.size.width) / 2f, -top) {
+                                drawLayer(backdrop)
+                            }
+                        })
+                    }
+                    Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = if (backdrop == null) .95f else .78f)))
                     Row(Modifier.selectableGroup().padding(horizontal = 8.dp, vertical = 4.dp)) {
                         val modes = if (journey.active && running) listOf(tab, "Settings")
                             else listOf("Train", "Bus", "Anywhere", "Settings")
