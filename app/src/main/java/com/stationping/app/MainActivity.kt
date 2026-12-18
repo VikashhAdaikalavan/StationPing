@@ -30,19 +30,19 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         pending = savedInstanceState?.getParcelable("pendingJourney")
         enableEdgeToEdge()
-        setContent { StationPingApp { destination, radius, simulate, speed, accuracy, outage ->
-            start(destination, radius, simulate, speed, accuracy, outage)
+        setContent { StationPingApp { destination, radius, simulate, speed, accuracy, outage, backup ->
+            start(destination, radius, simulate, speed, accuracy, outage, backup)
         } }
     }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putParcelable("pendingJourney", pending)
         super.onSaveInstanceState(outState)
     }
-    private fun start(destination: Destination, radius: Int, simulate: Boolean, speed: Double, accuracy: Float, outage: Boolean) {
+    private fun start(destination: Destination, radius: Int, simulate: Boolean, speed: Double, accuracy: Float, outage: Boolean, backup: Long) {
         val intent = Intent(this, JourneyService::class.java).setAction("START")
             .putExtra("code", destination.code).putExtra("name", destination.name).putExtra("lat", destination.latitude).putExtra("lon", destination.longitude)
             .putExtra("radius", radius * 1000.0).putExtra("simulate", simulate)
-            .putExtra("speed", speed).putExtra("accuracy", accuracy).putExtra("outage", outage)
+            .putExtra("backup", backup).putExtra("speed", speed).putExtra("accuracy", accuracy).putExtra("outage", outage)
         if (simulate && BuildConfig.DEBUG) {
             JourneySession.simulationLatitude?.let { intent.putExtra("startLat", it) }
             JourneySession.simulationLongitude?.let { intent.putExtra("startLon", it) }

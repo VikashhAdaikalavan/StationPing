@@ -2,7 +2,7 @@
 
 StationPing processes location on your device to alert you near a selected destination. Monitoring begins when you start a journey and stops on cancellation or alarm dismissal.
 
-Preferences, recent destinations and a journey interruption flag are stored locally. The app requires no account and includes no advertising or analytics. It does not upload location or journey history. Android backup is disabled for app data.
+Preferences and recent destinations are stored locally. To recover an interrupted journey, StationPing saves its destination coordinates, name, code, radius, optional backup time and alarm state on this device. Cancelling, discarding or dismissing clears this recovery record. No continuous location history is saved. The app requires no account and includes no advertising or analytics. It does not upload location or journey history. Android backup is disabled for app data.
 
 The app uses Google Play services for fused location. Google Play services operates under its own device settings and privacy terms.
 

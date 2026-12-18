@@ -24,6 +24,58 @@ class JourneyFlowTest {
         Manifest.permission.POST_NOTIFICATIONS
     )
 
+    @Test fun system_alarm_wakes_cold_service_without_a_location_fix() {
+        val context = compose.activity
+        val recovery = com.stationping.app.service.Recovery(context)
+        org.junit.Assume.assumeTrue("Requires Alarms & reminders access", recovery.allowed())
+        val trip = Intent(context, com.stationping.app.service.JourneyService::class.java)
+            .setAction("START").setIdentifier("clock-trip")
+            .putExtra("name", "Clock test").putExtra("lat", 1.0).putExtra("lon", 2.0)
+            .putExtra("backup", System.currentTimeMillis() + 5000L)
+        recovery.save(trip)
+        try {
+            org.junit.Assert.assertTrue(recovery.schedule(trip))
+            compose.waitUntil(20000) { JourneySession.running.value && JourneySession.state.value.timed }
+            compose.onNodeWithText("Backup alarm").assertIsDisplayed()
+            compose.onNodeWithText("Stop alarm").performScrollTo().performClick()
+            compose.waitUntil(5000) { !JourneySession.running.value }
+            org.junit.Assert.assertNull(recovery.read())
+        } finally {
+            if (JourneySession.running.value) context.startService(Intent(trip).setAction("CANCEL"))
+            recovery.clear()
+        }
+    }
+
+    @Test fun saved_trip_recovers_and_backup_can_only_ring_once() {
+        val context = compose.activity
+        val recovery = com.stationping.app.service.Recovery(context)
+        val trip = Intent(context, com.stationping.app.service.JourneyService::class.java)
+            .setAction("START").setIdentifier("synthetic-trip")
+            .putExtra("name", "Test trip").putExtra("code", "TEST")
+            .putExtra("lat", 1.0).putExtra("lon", 2.0).putExtra("radius", 3000.0)
+        recovery.save(trip)
+        try {
+            org.junit.Assert.assertEquals(trip.identifier, recovery.read()?.identifier)
+            context.startForegroundService(Intent(context, com.stationping.app.service.JourneyService::class.java))
+            compose.waitUntil(8000) { JourneySession.state.value.monitoring && JourneySession.running.value }
+            org.junit.Assert.assertEquals("TEST", JourneySession.state.value.destination?.code)
+            org.junit.Assert.assertEquals(3000.0, JourneySession.state.value.radiusMeters, 0.0)
+            recovery.save(trip.putExtra("backup", System.currentTimeMillis()))
+            context.startService(Intent(trip).setAction("BACKUP"))
+            compose.waitUntil(5000) { JourneySession.state.value.timed }
+            org.junit.Assert.assertEquals(true, recovery.read()?.getBooleanExtra("ringing", false))
+            compose.onNodeWithText("Stop alarm").performScrollTo().performClick()
+            compose.waitUntil(5000) { !JourneySession.running.value }
+            org.junit.Assert.assertNull(recovery.read())
+            context.startService(Intent(trip).setAction("BACKUP"))
+            compose.waitForIdle()
+            org.junit.Assert.assertFalse(JourneySession.running.value)
+        } finally {
+            if (JourneySession.running.value) context.startService(Intent(trip).setAction("CANCEL"))
+            recovery.clear()
+        }
+    }
+
     @Test fun manual_destination_simulation_arrival_and_dismissal() {
         compose.onNodeWithText("Anywhere").performClick()
         compose.onNodeWithText("Destination name").performTextInput("Test destination")
@@ -108,6 +160,9 @@ class JourneyFlowTest {
         compose.onNodeWithText("Train").performClick()
         compose.onNodeWithText("MSB · CHENNAI BEACH").assertExists()
         capture("train-selected.png")
+        compose.onNodeWithText("Start journey").performScrollTo()
+        capture("readiness.png")
+        compose.onNodeWithText("Station").performScrollTo()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Dark").performClick()
         compose.waitForIdle()

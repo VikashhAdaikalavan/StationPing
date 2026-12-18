@@ -38,11 +38,15 @@ class JourneyService : Service() {
     private var lastInterval = 0L
     private var startedAt = 0L
     private var simulation: Job? = null
+    private val recovery by lazy { Recovery(this) }
+    private var lastRetry = 0L
+    private var warned = false
     private var stopping = false
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             result.locations.forEach { location ->
-                val fix = Fix(location.latitude, location.longitude, location.accuracy, location.elapsedRealtimeNanos / 1_000_000)
+                val fix = Fix(location.latitude, location.longitude, location.accuracy, location.elapsedRealtimeNanos / 1_000_000,
+                    location.speed.takeIf { location.hasSpeed() })
                 events.trySend { processFix(fix) }
             }
         }
@@ -69,7 +73,7 @@ class JourneyService : Service() {
                     checkMode = mode
                     val trip = engine.journey
                     if (!stopping && trip.state == TripState.TRACKING && !trip.simulated && trip.distanceMeters != null) {
-                        requestLocations(updateIntervalMillis(trip.distanceMeters, trip.radiusMeters, mode))
+                        requestLocations(updateIntervalMillis(trip.distanceMeters, trip.radiusMeters, mode, trip.fix))
                     }
                 }
             }
@@ -87,9 +91,18 @@ class JourneyService : Service() {
                 events.send {
                     if (engine.journey.monitoring) {
                         val last = engine.journey.fix?.elapsedMillis ?: startedAt
-                        // Account for the requested cadence while keeping alarm evaluation strict.
-                        if (SystemClock.elapsedRealtime() - last > maxOf(30_000, lastInterval * 2)) {
-                            publish(engine.unavailable("Waiting for a fresh, accurate location"))
+                        val now = SystemClock.elapsedRealtime()
+                        val action = signalAction(now - last, lastInterval)
+                        if (action != SignalAction.OK) publish(engine.unavailable("Waiting for a fresh, accurate location"))
+                        if (!engine.journey.simulated) {
+                            if (action == SignalAction.WARN && !warned) {
+                                warned = true
+                                recovery.warn("No accurate location for five minutes. Check location settings. Your arrival alarm may be delayed.")
+                            }
+                            if (action >= SignalAction.RETRY && now - lastRetry >= 120_000) {
+                                lastRetry = now
+                                requestLocations(lastInterval, force = true)
+                            }
                         }
                     }
                 }
@@ -98,33 +111,74 @@ class JourneyService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            "START" -> {
-                if (!JourneySession.running.value && !stopping) {
-                    try {
-                        startForeground(1, notification("Finding your location"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-                        JourneySession.running.value = true
-                        events.trySend { begin(intent) }
-                    } catch (_: Exception) {
-                        JourneySession.state.value = Journey(message = "Location permission or service access is unavailable.", state = TripState.INTERRUPTED)
-                        stopSelf()
-                    }
+        val backup = intent?.action == "BACKUP"
+        val saved = recovery.read()
+        if (intent?.action == "STOP" || intent?.action == "CANCEL") {
+            recovery.clear()
+            events.trySend {
+                publish(if (intent.action == "STOP") engine.dismiss() else engine.cancel())
+                store.setActive(false)
+                finish()
+            }
+            return START_NOT_STICKY
+        }
+        if (backup && (saved == null || saved.identifier != intent?.identifier || saved.getLongExtra("backup", 0) == 0L)) {
+            if (!JourneySession.running.value) stopSelf()
+            return START_NOT_STICKY
+        }
+        if (JourneySession.running.value || stopping) {
+            if (backup) events.trySend {
+                if (!stopping && engine.journey.monitoring) {
+                    engine.ring(true)
+                    sound()
                 }
             }
-            "CANCEL" -> events.trySend { publish(engine.cancel()); store.setActive(false); finish() }
-            "STOP" -> events.trySend { publish(engine.dismiss()); store.setActive(false); finish() }
-            else -> stopSelf()
+            return START_STICKY
         }
-        return START_NOT_STICKY
+        val fresh = intent?.action == "START"
+        val trip = if (fresh) requireNotNull(intent) else saved ?: run {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val simulated = BuildConfig.DEBUG && trip.getBooleanExtra("simulate", false)
+        val ringing = backup || trip.getBooleanExtra("ringing", false)
+        try {
+            if (fresh) {
+                recovery.clear()
+                trip.identifier = java.util.UUID.randomUUID().toString()
+                if (!simulated) recovery.save(trip)
+            }
+            startForeground(1, notification(if (ringing) "Journey alarm" else "Finding your location", ringing),
+                if (ringing) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            JourneySession.running.value = true
+            if (!ringing && !recovery.schedule(trip)) {
+                trip.putExtra("backup", 0L)
+                recovery.save(trip)
+                recovery.warn("Backup alarm unavailable. Only location tracking is active.")
+            }
+            events.trySend { begin(trip, ringing, backup) }
+        } catch (_: Exception) {
+            JourneySession.state.value = Journey(message = "Location permission or service access is unavailable.", state = TripState.INTERRUPTED)
+            recovery.warn("Journey interrupted. Open StationPing to resume.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return if (simulated) START_NOT_STICKY else START_STICKY
     }
 
-    private suspend fun begin(intent: Intent) {
+    private suspend fun begin(intent: Intent, ringing: Boolean, backup: Boolean) {
         val destination = Destination(intent.getStringExtra("name") ?: "Destination",
             intent.getDoubleExtra("lat", Double.NaN), intent.getDoubleExtra("lon", Double.NaN),
             intent.getStringExtra("code").orEmpty())
         val simulated = BuildConfig.DEBUG && intent.getBooleanExtra("simulate", false)
         startedAt = SystemClock.elapsedRealtime()
-        publish(engine.start(destination, intent.getDoubleExtra("radius", 5000.0), simulated))
+        engine.start(destination, intent.getDoubleExtra("radius", 5000.0), simulated, intent.getLongExtra("backup", 0))
+        if (ringing) {
+            engine.ring(backup || intent.getBooleanExtra("timed", false), intent.getDoubleExtra("distance", Double.NaN).takeIf { it.isFinite() })
+            sound()
+            return
+        }
+        publish(engine.journey)
         store.setActive(true)
         store.remember(destination)
         if (simulated) {
@@ -157,28 +211,46 @@ class JourneyService : Service() {
     private suspend fun processFix(fix: Fix) {
         val previous = engine.journey.state
         val journey = engine.accept(fix, SystemClock.elapsedRealtime())
-        publish(journey)
+        if (warned && journey.fix == fix) {
+            warned = false
+            recovery.clearWarning()
+        }
         if (journey.state == TripState.ALARM_TRIGGERED && previous != TripState.ALARM_TRIGGERED) {
-            client.removeLocationUpdates(callback)
-            simulation?.cancel()
-            store.setActive(true)
-            startForeground(1, notification("Approaching your destination", true),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-            val preferences = store.preferences.first()
-            val audioStarted = alarm.start(preferences.sound, preferences.vibration) {
-                JourneySession.state.value = engine.journey.copy(message = "Alarm audio could not play. Check sound settings.")
-            }
-            if (!audioStarted) {
-                JourneySession.state.value = journey.copy(message = "Audio unavailable. Check alarm volume and audio settings.")
-            }
-        } else if (journey.monitoring && !journey.simulated && journey.distanceMeters != null) {
-            requestLocations(updateIntervalMillis(journey.distanceMeters, journey.radiusMeters, checkMode))
+            sound()
+            return
+        }
+        publish(journey)
+        if (journey.monitoring && !journey.simulated && journey.distanceMeters != null) {
+            requestLocations(updateIntervalMillis(journey.distanceMeters, journey.radiusMeters, checkMode, journey.fix))
+        }
+    }
+
+    private suspend fun sound() {
+        val journey = engine.journey
+        recovery.read()?.let {
+            recovery.cancelBackup(it)
+            recovery.save(it.putExtra("ringing", true).putExtra("timed", journey.timed)
+                .putExtra("distance", journey.distanceMeters ?: Double.NaN).putExtra("backup", 0L))
+        }
+        recovery.clearWarning()
+        publish(journey)
+        client.removeLocationUpdates(callback)
+        simulation?.cancel()
+        store.setActive(true)
+        startForeground(1, notification(if (journey.timed) "Backup alarm" else "Approaching your destination", true),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        val preferences = store.preferences.first()
+        val audioStarted = alarm.start(preferences.sound, preferences.vibration) {
+            JourneySession.state.value = engine.journey.copy(message = "Alarm audio could not play. Check sound settings.")
+        }
+        if (!audioStarted) {
+            JourneySession.state.value = journey.copy(message = "Audio unavailable. Check alarm volume and audio settings.")
         }
     }
 
     @Suppress("MissingPermission")
-    private fun requestLocations(interval: Long) {
-        if (interval == lastInterval) return
+    private fun requestLocations(interval: Long, force: Boolean = false) {
+        if (!force && interval == lastInterval) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             publish(engine.interrupt("Precise location permission is required."))
             finish()
@@ -200,7 +272,7 @@ class JourneyService : Service() {
         JourneySession.state.value = journey
         if (JourneySession.running.value) {
             val text = when (journey.state) {
-                TripState.ALARM_TRIGGERED -> "Approaching " + journey.destination?.displayName
+                TripState.ALARM_TRIGGERED -> if (journey.timed) "Backup alarm" else "Approaching " + journey.destination?.displayName
                 TripState.TRACKING -> "%.1f km to %s".format((journey.distanceMeters ?: 0.0) / 1000, journey.destination?.displayName)
                 TripState.LOCATION_UNAVAILABLE -> "Waiting for a fresh location"
                 else -> "Finding your location"
@@ -223,6 +295,7 @@ class JourneyService : Service() {
     }
 
     private fun finish() {
+        if (engine.journey.state == TripState.INTERRUPTED) recovery.warn(engine.journey.message)
         stopping = true
         alarm.stop()
         simulation?.cancel()

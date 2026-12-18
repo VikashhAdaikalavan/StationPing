@@ -25,7 +25,7 @@ fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Doub
 }
 
 enum class TripState { IDLE, ACQUIRING_LOCATION, TRACKING, LOCATION_UNAVAILABLE, ALARM_TRIGGERED, COMPLETED, CANCELLED, INTERRUPTED }
-data class Fix(val latitude: Double, val longitude: Double, val accuracyMeters: Float, val elapsedMillis: Long)
+data class Fix(val latitude: Double, val longitude: Double, val accuracyMeters: Float, val elapsedMillis: Long, val speedMps: Float? = null)
 data class Journey(
     val state: TripState = TripState.IDLE,
     val destination: Destination? = null,
@@ -34,7 +34,9 @@ data class Journey(
     val initialDistanceMeters: Double? = null,
     val fix: Fix? = null,
     val message: String = "",
-    val simulated: Boolean = false
+    val simulated: Boolean = false,
+    val backupAt: Long = 0,
+    val timed: Boolean = false
 ) {
     val monitoring get() = state in setOf(TripState.ACQUIRING_LOCATION, TripState.TRACKING, TripState.LOCATION_UNAVAILABLE)
     val active get() = monitoring || state == TripState.ALARM_TRIGGERED
@@ -44,10 +46,10 @@ class JourneyEngine {
     var journey = Journey()
         private set
 
-    fun start(destination: Destination, radiusMeters: Double, simulated: Boolean = false): Journey {
+    fun start(destination: Destination, radiusMeters: Double, simulated: Boolean = false, backupAt: Long = 0): Journey {
         require(radiusMeters in 1000.0..20000.0)
         check(!journey.active)
-        journey = Journey(TripState.ACQUIRING_LOCATION, destination, radiusMeters, simulated = simulated)
+        journey = Journey(TripState.ACQUIRING_LOCATION, destination, radiusMeters, simulated = simulated, backupAt = backupAt)
         return journey
     }
 
@@ -65,6 +67,13 @@ class JourneyEngine {
             initialDistanceMeters = max(journey.initialDistanceMeters ?: distance, distance),
             fix = fix,
             message = ""
+        )
+        return journey
+    }
+
+    fun ring(timed: Boolean, distance: Double? = null): Journey {
+        if (journey.monitoring) journey = journey.copy(
+            state = TripState.ALARM_TRIGGERED, timed = timed, distanceMeters = distance, message = ""
         )
         return journey
     }
@@ -96,12 +105,27 @@ enum class CheckMode(val label: String, val farSeconds: Long, val mediumSeconds:
     SAVER("Saver", 120, 60, 30)
 }
 
-fun updateIntervalMillis(distance: Double, radius: Double, mode: CheckMode = CheckMode.BALANCED): Long {
+fun updateIntervalMillis(distance: Double, radius: Double, mode: CheckMode = CheckMode.BALANCED, fix: Fix? = null): Long {
     val boundary = distance - radius
-    return when {
-        boundary <= 10_000 -> 5_000
+    if (boundary <= 10_000) return 5_000
+    val interval = when {
         distance < 20_000 -> mode.closeSeconds * 1000
         distance < 50_000 -> mode.mediumSeconds * 1000
         else -> mode.farSeconds * 1000
     }
+    val speed = fix?.speedMps
+    return when {
+        (fix?.accuracyMeters ?: 0f) > 60f || (speed ?: 0f) >= 30f -> maxOf(5000L, interval / 2)
+        speed != null && speed in 0f..0.5f -> minOf(mode.farSeconds * 1000, interval * 2)
+        else -> interval
+    }
+}
+
+enum class SignalAction { OK, WAIT, RETRY, WARN }
+
+fun signalAction(ageMillis: Long, interval: Long) = when {
+    ageMillis >= interval + 300_000 -> SignalAction.WARN
+    ageMillis >= interval + 120_000 -> SignalAction.RETRY
+    ageMillis > maxOf(30_000, interval * 2) -> SignalAction.WAIT
+    else -> SignalAction.OK
 }

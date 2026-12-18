@@ -79,3 +79,12 @@ Find your train stops supports fuzzy train names such as Charminr and partial nu
 Open Settings and scroll to Check for updates. Automatic checks are off by default. When enabled, the app checks on foreground entry after 24 hours since the last successful check. Failed checks can retry on later opens. No background polling. The app skips checks during journeys.
 
 Tap Download to fetch the signed APK from the latest stable GitHub release. Tap Install and follow Android prompts. If Android asks, allow installs from StationPing, return and tap Install again. An expired cache file needs another download. Simulator builds use a different signing key and cannot install release updates.
+
+## Journey reliability (1.2.0)
+
+- Choose a destination and radius. Check alarm volume, precise location, notifications and any battery warnings. Start the journey while StationPing is visible.
+- For a time limit, tap **Add backup alarm** before starting. Allow Android's Alarms & reminders access if prompted, then check the date and time. The first alarm ends location tracking. A timed alarm does not confirm arrival. Cancelling or stopping removes the backup.
+- Away from the final 10 km before the boundary, fast travel and reduced accuracy shorten the check interval. Stationary devices may check less often within the selected mode's maximum interval.
+- After a missed location check, StationPing retries after two minutes and warns after five minutes without an accurate fix. An accepted fix clears the warning.
+- Removing the app from Recents normally leaves the foreground service running. Android may restore it after process loss. If interrupted, reopen the app to resume or discard. After reboot, open the notification and start a new journey if you need to set another backup time.
+- Force stop, revoked permissions, battery restrictions or a powered-off device can prevent alerts. Keep a separate clock alarm for critical trips.

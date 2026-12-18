@@ -67,7 +67,8 @@ private val Editorial = FontFamily(
 )
 
 @Composable
-fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) -> Unit) {
+fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Long) -> Unit) {
+    var backup by rememberSaveable { mutableLongStateOf(0L) }
     val updates: UpdateModel = viewModel()
     val model: AppViewModel = viewModel()
     val settings by model.preferences.collectAsStateWithLifecycle()
@@ -160,9 +161,10 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                 HorizontalDivider(color = colors.onSurface.copy(alpha = .35f))
                 when {
                     journey.state == TripState.ALARM_TRIGGERED && running -> {
-                        Heading("Approaching your destination")
+                        Heading(if (journey.timed) "Backup alarm" else "Approaching your destination")
                         Text(journey.destination?.displayName.orEmpty(), fontFamily = Editorial, fontSize = 38.sp)
-                        Text("Alarm triggered at " + distance(journey.distanceMeters, settings.miles), fontSize = 20.sp)
+                        if (journey.timed) Text("Scheduled wake-up time reached. Arrival has not been confirmed.")
+                        else Text("Alarm triggered at " + distance(journey.distanceMeters, settings.miles), fontSize = 20.sp)
                         if (journey.message.isNotBlank()) Text(journey.message)
                         Spacer(Modifier.height(48.dp))
                         Primary("Stop alarm") { context.startService(Intent(context, JourneyService::class.java).setAction("STOP")) }
@@ -176,9 +178,24 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                         context.startService(Intent(context, JourneyService::class.java).setAction("CANCEL"))
                     }
                     else -> {
-                        if (journey.state == TripState.INTERRUPTED || (settings.interrupted && !running)) {
+                        val saved = remember(running, journey.state) {
+                            if (!running) com.stationping.app.service.Recovery(context).read() else null
+                        }
+                        if (saved != null || journey.state == TripState.INTERRUPTED || (settings.interrupted && !running)) {
                             Text(journey.message.ifBlank { "Your previous journey was interrupted. Start again when ready." },
                                 color = colors.primary)
+                        }
+                        if (saved != null) {
+                            val place = Destination(saved.getStringExtra("name").orEmpty(), saved.getDoubleExtra("lat", 0.0),
+                                saved.getDoubleExtra("lon", 0.0), saved.getStringExtra("code").orEmpty())
+                            val time = saved.getLongExtra("backup", 0).takeIf { it > System.currentTimeMillis() } ?: 0L
+                            Text(if (time > 0) "Backup · " + clockLabel(time) else "No backup alarm. To add one, start a new journey.")
+                            TravelAction("Resume · " + place.displayName) {
+                                start(place, (saved.getDoubleExtra("radius", 5000.0) / 1000).toInt(), false, 600.0, 18f, false, time)
+                            }
+                            TravelAction("Discard interrupted journey") {
+                                context.startService(Intent(context, com.stationping.app.service.JourneyService::class.java).setAction("CANCEL"))
+                            }
                         }
                         if (journey.state == TripState.COMPLETED) Text("Journey completed. Ready for your next stop.")
                         if (journey.state == TripState.CANCELLED) Text("Journey cancelled.")
@@ -251,15 +268,16 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                             if (testing) testPlayer.stop() else testPlayer.start(settings.sound, settings.vibration)
                             testing = !testing
                         }
+                        BackupPicker(backup) { backup = it }
                         Readiness()
                         Primary("Start journey", destination != null) {
                             testPlayer.stop(); testing = false
-                            destination?.let { start(it, radius, false, 600.0, 18f, false) }
+                            destination?.let { start(it, radius, false, 600.0, 18f, false, backup); backup = 0L }
                         }
                         if (BuildConfig.DEBUG) {
                             SimulatorControls(destination != null) { speed, accuracy, outage ->
                                 testPlayer.stop(); testing = false
-                                destination?.let { start(it, radius, true, speed, accuracy, outage) }
+                                destination?.let { start(it, radius, true, speed, accuracy, outage, 0L) }
                             }
                         }
                         Text("Location stays on your device.", fontSize = 13.sp, color = colors.onSurface.copy(alpha = .7f))
@@ -309,6 +327,9 @@ private fun distance(meters: Double?, miles: Boolean): String {
     LaunchedEffect(Unit) { while (true) { delay(1000); now = android.os.SystemClock.elapsedRealtime() } }
     if (journey.simulated) Text("Simulated journey", color = MaterialTheme.colorScheme.primary)
     Heading(journey.destination?.displayName.orEmpty())
+    Text("Tracking service active", fontWeight = FontWeight.Bold)
+    if (journey.backupAt > 0) Text("Backup · " + clockLabel(journey.backupAt))
+    Readiness()
     HorizontalDivider()
     Text(distance(journey.distanceMeters, miles), fontFamily = Editorial, fontSize = 64.sp, lineHeight = 70.sp)
     val stale = journey.fix?.let { now - it.elapsedMillis > 30_000 } ?: false
@@ -404,14 +425,67 @@ private fun distance(meters: Double?, miles: Boolean): String {
     }
 }
 
+private fun clockLabel(time: Long) = java.text.SimpleDateFormat("EEE, d MMM · h:mm a", java.util.Locale.getDefault())
+    .format(java.util.Date(time))
+
+@Composable private fun BackupPicker(time: Long, change: (Long) -> Unit) {
+    val context = LocalContext.current
+    val recovery = remember { com.stationping.app.service.Recovery(context) }
+    fun pick() {
+        val now = java.util.Calendar.getInstance()
+        android.app.TimePickerDialog(context, { _, hour, minute ->
+            val next = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, hour)
+                set(java.util.Calendar.MINUTE, minute)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+                if (timeInMillis <= System.currentTimeMillis()) add(java.util.Calendar.DAY_OF_MONTH, 1)
+            }
+            change(next.timeInMillis)
+        }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE),
+            android.text.format.DateFormat.is24HourFormat(context)).show()
+    }
+    val access = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (recovery.allowed()) pick()
+    }
+    TravelAction(if (time == 0L) "Add backup alarm" else "Backup · " + clockLabel(time)) {
+        if (recovery.allowed()) pick()
+        else if (android.os.Build.VERSION.SDK_INT >= 31) {
+            access.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
+        }
+    }
+    if (time > 0) {
+        Text("The first alarm ends tracking. A timed alarm does not confirm arrival.")
+        TextButton(onClick = { change(0) }) { Text("Remove backup") }
+    }
+}
+
 @Composable private fun Readiness() {
     val context = LocalContext.current
     val audio = context.getSystemService(AudioManager::class.java)
     val notifications = context.getSystemService(NotificationManager::class.java)
     if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == 0) Text("Alarm volume is zero. Raise it in system sound settings.")
-    if (!notifications.areNotificationsEnabled()) Text("Allow notifications for journey status and alarm controls.")
+    if (!notifications.areNotificationsEnabled() || listOf("alarm", "journey", "health").any {
+            notifications.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE
+        }) Text("Allow notifications for journey status and alarm controls.")
     if (notifications.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL) Text("Do Not Disturb is enabled. Test the alarm before travelling.")
-    Text("Precise location keeps your alarm working while the screen is locked.", fontSize = 14.sp)
+    val power = context.getSystemService(android.os.PowerManager::class.java)
+    val restricted = context.getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted
+    val precise = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val enabled = context.getSystemService(android.location.LocationManager::class.java).isLocationEnabled
+    Text(when {
+        !enabled -> "Location is off. Turn it on before travelling."
+        !precise -> "Allow precise location when starting your journey."
+        else -> "Precise location enabled · Alarm volume " + audio.getStreamVolume(AudioManager.STREAM_ALARM) +
+            "/" + audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+    }, fontSize = 14.sp)
+    if (restricted || power.isPowerSaveMode) {
+        Text(if (restricted) "Background activity is restricted. Tracking may stop." else "Battery Saver may delay location checks.")
+        TravelAction("Review battery settings") {
+            context.startActivity(if (restricted) Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                else Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
+        }
+    }
 }
 
 @Composable private fun SettingsScreen(settings: Preferences, save: (Preferences) -> Unit) {
