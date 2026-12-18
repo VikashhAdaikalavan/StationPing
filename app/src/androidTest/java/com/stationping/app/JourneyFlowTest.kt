@@ -100,8 +100,14 @@ class JourneyFlowTest {
         capture("verified-arrival.png")
         compose.onNodeWithText("Stop alarm").performScrollTo().performClick()
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Journey completed. Ready for your next stop.").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Where to next?").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Developer journey simulator").performScrollTo().performClick()
+        compose.onNodeWithText("Start simulation").performScrollTo().performClick()
+        compose.waitUntil(5_000) { JourneySession.state.value.monitoring }
+        compose.onNodeWithText("Cancel journey").performScrollTo().performClick()
+        compose.waitUntil(5_000) { JourneySession.state.value.state == TripState.CANCELLED && !JourneySession.running.value }
+        compose.onNodeWithText("Where to next?").assertIsDisplayed()
     }
 
     @Test fun bus_area_selects_the_intended_district() {

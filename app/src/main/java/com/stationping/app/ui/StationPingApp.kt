@@ -197,8 +197,9 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                                 context.startService(Intent(context, com.stationping.app.service.JourneyService::class.java).setAction("CANCEL"))
                             }
                         }
-                        if (journey.state == TripState.COMPLETED) Text("Journey completed. Ready for your next stop.")
-                        if (journey.state == TripState.CANCELLED) Text("Journey cancelled.")
+                        if (journey.state == TripState.COMPLETED || journey.state == TripState.CANCELLED) {
+                            Text("Where to next?")
+                        }
                         if (updates.automatic && updates.available != null) {
                             TravelAction("Update available · " + updates.available) { page = "settings" }
                         }
