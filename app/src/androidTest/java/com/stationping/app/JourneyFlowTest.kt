@@ -166,7 +166,12 @@ class JourneyFlowTest {
         compose.onNodeWithContentDescription("Train").performClick()
         compose.onNodeWithText("MSB · CHENNAI BEACH").assertExists()
         capture("train-selected.png")
-        compose.onNodeWithText("Start journey").performScrollTo()
+        compose.onRoot().performTouchInput { swipeUp(startY = centerY, endY = 0f) }
+        compose.waitForIdle()
+        val lastLine = compose.onNodeWithText("Location stays on your device.").fetchSemanticsNode().boundsInRoot
+        val barIcon = compose.onNodeWithContentDescription("Train").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(lastLine.height > 0 && lastLine.bottom < barIcon.top)
+        compose.onNodeWithText("Start journey").assertIsDisplayed()
         capture("readiness.png")
         compose.onNodeWithText("Station").performScrollTo()
         compose.onNodeWithContentDescription("Settings").performClick()

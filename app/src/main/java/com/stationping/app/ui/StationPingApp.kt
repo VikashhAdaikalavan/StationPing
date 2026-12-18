@@ -148,9 +148,14 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
     LaunchedEffect(screenKey, tab, destination) { scroll.scrollTo(0) }
     MaterialTheme(colorScheme = colors) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
-            Column(Modifier.safeDrawingPadding().imePadding()) {
-            Column(Modifier.weight(1f).verticalScroll(scroll)
-                .padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+            val showBar = screenKey in listOf("home", "settings", "active") &&
+                WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0
+            val barHeight = 56.dp
+            val bottomGap = 12.dp
+            val clearance = if (showBar) barHeight + bottomGap else 0.dp
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)
+                .padding(horizontal = 24.dp).padding(bottom = 24.dp + clearance), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (page != "home") IconButton(onClick = { page = "home" }) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
@@ -286,16 +291,16 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                     }
                 }
             }
-            if (screenKey in listOf("home", "settings", "active") &&
-                WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) {
+            if (showBar) {
                 val pill = RoundedCornerShape(50)
                 val itemColors = NavigationBarItemDefaults.colors()
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .padding(horizontal = 20.dp).padding(bottom = bottomGap).height(barHeight),
                     shape = pill,
                     color = colors.background,
                     border = BorderStroke(1.dp, if (dark) colors.outlineVariant else colors.primary),
-                    shadowElevation = 4.dp
+                    shadowElevation = 8.dp
                 ) {
                     Row(Modifier.selectableGroup().padding(horizontal = 8.dp, vertical = 4.dp)) {
                         val modes = if (journey.active && running) listOf(tab, "Settings")

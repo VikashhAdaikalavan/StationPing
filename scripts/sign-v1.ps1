@@ -8,8 +8,8 @@ $tools = '.tools/android-sdk/build-tools/36.0.0'
 $vault = '.tools/stationping-signing'
 $key = "$vault/release.p12"
 $secret = "$vault/password.dpapi"
-$prefix = 'dist/1.2.2/StationPing-1.2.2'
-New-Item -ItemType Directory -Force dist/1.2.2 | Out-Null
+$prefix = 'dist/1.2.3/StationPing-1.2.3'
+New-Item -ItemType Directory -Force dist/1.2.3 | Out-Null
 try {
     if ($CreateKey) {
         if (Test-Path $vault) { throw 'Signing directory exists. Refusing to replace it.' }
@@ -25,8 +25,8 @@ try {
     & "$jdk/jarsigner.exe" -keystore $key -storepass:env STATIONPING_SIGN_PASS -signedjar "$prefix.aab" app/build/outputs/bundle/release/app-release.aab stationping
     & "$jdk/jarsigner.exe" -verify "$prefix.aab"
     & "$tools/aapt.exe" dump badging "$prefix.apk" | Select-String 'package:|targetSdkVersion|sdkVersion|debuggable'
-    Copy-Item app/build/outputs/mapping/release/mapping.txt dist/1.2.2/mapping.txt
-    Get-FileHash "$prefix.apk","$prefix.aab","dist/1.2.2/mapping.txt" | ForEach-Object { $_.Hash + '  ' + (Split-Path $_.Path -Leaf) } | Set-Content dist/1.2.2/SHA256.txt
+    Copy-Item app/build/outputs/mapping/release/mapping.txt dist/1.2.3/mapping.txt
+    Get-FileHash "$prefix.apk","$prefix.aab","dist/1.2.3/mapping.txt" | ForEach-Object { $_.Hash + '  ' + (Split-Path $_.Path -Leaf) } | Set-Content dist/1.2.3/SHA256.txt
 } finally {
     Remove-Item Env:STATIONPING_SIGN_PASS -ErrorAction SilentlyContinue
 }
