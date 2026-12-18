@@ -1,0 +1,410 @@
+package com.stationping.app.ui
+
+import android.app.NotificationManager
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.media.RingtoneManager
+import android.app.Activity
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.stationping.app.BuildConfig
+import com.stationping.app.R
+import com.stationping.app.alarm.AlarmPlayer
+import com.stationping.app.data.Preferences
+import com.stationping.app.journey.*
+import com.stationping.app.service.*
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+private val Cream = Color(0xFFFFF3D4)
+private val Ink = Color(0xFF142448)
+private val Coral = Color(0xFFB93827)
+private val Peach = Color(0xFFFFD6BC)
+private val Sky = Color(0xFFC5E7F0)
+private val Teal = Color(0xFF167568)
+private val Editorial = FontFamily(
+    Font(R.font.instrument_serif),
+    Font(R.font.instrument_serif_italic, style = FontStyle.Italic)
+)
+
+@Composable
+fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) -> Unit) {
+    val model: AppViewModel = viewModel()
+    val settings by model.preferences.collectAsStateWithLifecycle()
+    val stations by model.destinations.collectAsStateWithLifecycle()
+    val databaseError by model.databaseError.collectAsStateWithLifecycle()
+    val journey by JourneySession.state.collectAsStateWithLifecycle()
+    val running by JourneySession.running.collectAsStateWithLifecycle()
+    var page by rememberSaveable { mutableStateOf("home") }
+    var destination by rememberSaveable(stateSaver = listSaver<Destination?, String>(
+        save = { if (it == null) emptyList() else listOf(it.name, it.latitude.toString(), it.longitude.toString(), it.code) },
+        restore = { if (it.isEmpty()) null else Destination(it[0], it[1].toDouble(), it[2].toDouble(), it[3]) }
+    )) { mutableStateOf(null) }
+    var radius by rememberSaveable { mutableIntStateOf(5) }
+    LaunchedEffect(settings.radiusKm) { radius = settings.radiusKm }
+    val dark = settings.theme == "Dark" || (settings.theme == "System" && isSystemInDarkTheme())
+    val colors = if (dark) darkColorScheme(background = Color.Black, surface = Color.Black,
+        onBackground = Cream, onSurface = Cream, primary = Color(0xFFFFA18B), onPrimary = Ink,
+        secondaryContainer = Color(0xFF203B43), onSecondaryContainer = Cream)
+    else lightColorScheme(background = Cream, surface = Cream, onBackground = Ink, onSurface = Ink,
+        primary = Coral, onPrimary = Color.White, secondaryContainer = Sky, onSecondaryContainer = Ink)
+    val context = LocalContext.current
+    val view = LocalView.current
+    SideEffect {
+        (context as? Activity)?.window?.let { window ->
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        }
+    }
+    val testPlayer = remember { AlarmPlayer(context) }
+    var testing by remember { mutableStateOf(false) }
+    LaunchedEffect(page) { testPlayer.stop(); testing = false }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) { testPlayer.stop(); testing = false }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    DisposableEffect(Unit) { onDispose { testPlayer.stop() } }
+    BackHandler(page != "home") { page = "home" }
+    val scroll = rememberScrollState()
+    val screenKey = when {
+        journey.state == TripState.ALARM_TRIGGERED && running -> "alarm"
+        page == "settings" -> "settings"
+        journey.active && running -> "active"
+        else -> page
+    }
+    LaunchedEffect(screenKey) { scroll.scrollTo(0) }
+    MaterialTheme(colorScheme = colors) {
+        Surface(Modifier.fillMaxSize(), color = colors.background) {
+            Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(scroll)
+                .padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (page != "home") IconButton(onClick = { page = "home" }) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
+                    }
+                    Text("Station", fontFamily = Editorial, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                    Text("Ping", color = colors.primary, fontFamily = Editorial, fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { page = "settings" }) { Icon(Icons.Outlined.Settings, "Settings") }
+                }
+                HorizontalDivider(color = colors.onSurface.copy(alpha = .35f))
+                when {
+                    journey.state == TripState.ALARM_TRIGGERED && running -> {
+                        Heading("Approaching your destination")
+                        Text(journey.destination?.name.orEmpty(), fontFamily = Editorial, fontSize = 38.sp)
+                        Text("Alarm triggered at " + distance(journey.distanceMeters, settings.miles), fontSize = 20.sp)
+                        if (journey.message.isNotBlank()) Text(journey.message)
+                        Spacer(Modifier.height(48.dp))
+                        Primary("Stop alarm") { context.startService(Intent(context, JourneyService::class.java).setAction("STOP")) }
+                    }
+                    page == "settings" -> SettingsScreen(settings, model::save)
+                    journey.active && running -> ActiveJourney(journey, settings.miles) {
+                        context.startService(Intent(context, JourneyService::class.java).setAction("CANCEL"))
+                    }
+                    page == "search" || page == "coordinates" -> DestinationSearch(stations, databaseError, page == "coordinates") {
+                        destination = it
+                        page = "home"
+                    }
+                    else -> {
+                        if (journey.state == TripState.INTERRUPTED || (settings.interrupted && !running)) {
+                            Text(journey.message.ifBlank { "Your previous journey was interrupted. Start again when ready." },
+                                color = colors.primary)
+                        }
+                        if (journey.state == TripState.COMPLETED) Text("Journey completed. Ready for your next stop.")
+                        if (journey.state == TripState.CANCELLED) Text("Journey cancelled.")
+                        Column(Modifier.fillMaxWidth().background(if (dark) Color(0xFF271C18) else Peach)
+                            .padding(16.dp)) {
+                            Heading(destination?.name ?: "Where are\nyou heading?")
+                            destination?.code?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                        }
+                        OutlinedButton(onClick = { page = "search" }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                            Icon(Icons.Outlined.Search, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (destination == null) "Search destination" else "Change destination")
+                        }
+                        Column(Modifier.fillMaxWidth().background(colors.secondaryContainer).padding(16.dp)) {
+                            Text("Alert radius", color = colors.onSecondaryContainer)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween) {
+                                IconButton(onClick = { radius-- }, enabled = radius > 1) { Icon(Icons.Outlined.Remove, "Decrease radius") }
+                                Text(distance(radius * 1000.0, settings.miles), fontFamily = Editorial, fontSize = 30.sp)
+                                IconButton(onClick = { radius++ }, enabled = radius < 20) { Icon(Icons.Outlined.Add, "Increase radius") }
+                            }
+                        }
+                        if (settings.recents.isNotEmpty()) {
+                            Text("Recent destinations", fontWeight = FontWeight.Bold)
+                            settings.recents.take(3).forEach { recent ->
+                                TextButton(onClick = { destination = recent }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(recent.name, modifier = Modifier.weight(1f))
+                                    Icon(Icons.Outlined.ChevronRight, null)
+                                }
+                            }
+                        }
+                        TextButton(onClick = { page = "coordinates" }) { Text("Enter coordinates manually") }
+                        TextButton(onClick = {
+                            if (testing) testPlayer.stop() else testPlayer.start(settings.sound, settings.vibration)
+                            testing = !testing
+                        }) { Text(if (testing) "Stop test alarm" else "Test alarm") }
+                        Readiness()
+                        Primary("Start journey", destination != null) {
+                            testPlayer.stop(); testing = false
+                            destination?.let { start(it, radius, false, 600.0, 18f, false) }
+                        }
+                        if (BuildConfig.DEBUG) {
+                            SimulatorControls(destination != null) { speed, accuracy, outage ->
+                                testPlayer.stop(); testing = false
+                                destination?.let { start(it, radius, true, speed, accuracy, outage) }
+                            }
+                        }
+                        Text("Location stays on your device.", fontSize = 13.sp, color = colors.onSurface.copy(alpha = .7f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Heading(text: String) {
+    Text(text, fontFamily = Editorial, fontStyle = FontStyle.Italic,
+        fontSize = 42.sp, lineHeight = 46.sp)
+}
+@Composable private fun Primary(text: String, enabled: Boolean = true, action: () -> Unit) {
+    Button(onClick = action, enabled = enabled, shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Text(text, fontSize = 19.sp) }
+}
+private fun distance(meters: Double?, miles: Boolean): String {
+    if (meters == null) return "—"
+    return String.format(Locale.getDefault(), "%.1f %s", meters / if (miles) 1609.344 else 1000.0, if (miles) "mi" else "km")
+}
+
+@Composable private fun ActiveJourney(journey: Journey, miles: Boolean, cancel: () -> Unit) {
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = android.os.SystemClock.elapsedRealtime() } }
+    if (journey.simulated) Text("Simulated journey", color = MaterialTheme.colorScheme.primary)
+    Heading(journey.destination?.name.orEmpty())
+    HorizontalDivider()
+    Text(distance(journey.distanceMeters, miles), fontFamily = Editorial, fontSize = 64.sp, lineHeight = 70.sp)
+    val stale = journey.fix?.let { now - it.elapsedMillis > 30_000 } ?: false
+    Text(if (stale) "Last known straight-line distance" else "Straight-line distance", fontSize = 16.sp)
+    Text("Alarm at " + distance(journey.radiusMeters, miles), fontWeight = FontWeight.Bold)
+    val initial = maxOf(journey.initialDistanceMeters ?: journey.radiusMeters * 2, journey.radiusMeters * 1.2)
+    val fraction = (1 - (journey.distanceMeters ?: initial) / initial).toFloat().coerceIn(0f, 1f)
+    val threshold = (1 - journey.radiusMeters / initial).toFloat().coerceIn(0f, 1f)
+    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .25f)
+    val accent = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.fillMaxWidth().height(32.dp).semantics {
+        contentDescription = "Distance progress. Alarm at " + distance(journey.radiusMeters, miles)
+    }) {
+        val inset = 10.dp.toPx()
+        val width = size.width - inset * 2
+        val center = size.height / 2
+        drawLine(trackColor, Offset(inset, center), Offset(inset + width, center), 5.dp.toPx(), StrokeCap.Round)
+        drawLine(Teal, Offset(inset, center), Offset(inset + width * fraction, center), 5.dp.toPx(), StrokeCap.Round)
+        drawCircle(Teal, 7.dp.toPx(), Offset(inset + width * fraction, center))
+        drawLine(accent, Offset(inset + width * threshold, center - 10.dp.toPx()),
+            Offset(inset + width * threshold, center + 10.dp.toPx()), 3.dp.toPx())
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Current")
+        Text("Alarm boundary")
+        Text("0")
+    }
+    HorizontalDivider()
+    Text(when (journey.state) {
+        TripState.ACQUIRING_LOCATION -> "Finding your location"
+        TripState.LOCATION_UNAVAILABLE -> journey.message
+        else -> if (stale) "Waiting for the next fresh location" else "Location available"
+    }, color = if (journey.state == TripState.LOCATION_UNAVAILABLE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+    journey.fix?.let {
+        Text("Accuracy ±" + it.accuracyMeters.toInt() + " m")
+        Text("Updated " + ((now - it.elapsedMillis).coerceAtLeast(0) / 1000) + " seconds ago")
+    }
+    Spacer(Modifier.height(16.dp))
+    OutlinedButton(onClick = cancel, modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+        shape = RoundedCornerShape(12.dp)) { Text("Cancel journey", fontSize = 18.sp) }
+}
+
+@Composable private fun DestinationSearch(stations: List<Destination>, error: String, initialManual: Boolean, select: (Destination) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var latitude by rememberSaveable { mutableStateOf("") }
+    var longitude by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var manual by rememberSaveable { mutableStateOf(initialManual) }
+    Heading(if (manual) "Coordinates" else "Find your stop")
+    if (manual) {
+        OutlinedTextField(name, { name = it }, label = { Text("Destination name") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(latitude, { latitude = it }, label = { Text("Latitude (−90 to 90)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(longitude, { longitude = it }, label = { Text("Longitude (−180 to 180)") }, modifier = Modifier.fillMaxWidth())
+        val lat = latitude.toDoubleOrNull()
+        val lon = longitude.toDoubleOrNull()
+        val valid = lat != null && lon != null && validCoordinates(lat, lon) && name.isNotBlank()
+        if ((latitude.isNotBlank() || longitude.isNotBlank()) && !valid) Text("Enter a name and valid latitude and longitude.")
+        Primary("Use destination", valid) { select(Destination(name.trim(), lat!!, lon!!)) }
+    } else {
+        OutlinedTextField(query, { query = it }, label = { Text("Station name or code") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = { manual = true }) { Text("Enter coordinates manually") }
+        if (error.isNotBlank()) Text(error)
+        val matches = remember(query, stations) {
+            if (query.isBlank()) emptyList() else stations.filter {
+                it.name.contains(query.trim(), true) || it.code.contains(query.trim(), true)
+            }.take(25)
+        }
+        if (query.isNotBlank() && matches.isEmpty()) Text(if (stations.isEmpty()) "Loading station list…" else "No matching stations. Try a code or enter coordinates.")
+        matches.forEach { station ->
+            TextButton(onClick = { select(station) }, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text(station.name, fontSize = 20.sp, fontFamily = Editorial)
+                    Text(station.code, fontSize = 14.sp)
+                }
+                Icon(Icons.Outlined.ChevronRight, null)
+            }
+            HorizontalDivider()
+        }
+        Text("Station coordinates from DataMeet (CC0). Confirm the selected stop before starting.", fontSize = 13.sp)
+    }
+}
+
+@Composable private fun Readiness() {
+    val context = LocalContext.current
+    val audio = context.getSystemService(AudioManager::class.java)
+    val notifications = context.getSystemService(NotificationManager::class.java)
+    if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == 0) Text("Alarm volume is zero. Raise it in system sound settings.")
+    if (!notifications.areNotificationsEnabled()) Text("Allow notifications for journey status and alarm controls.")
+    if (notifications.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL) Text("Do Not Disturb is enabled. Test the alarm before travelling.")
+    Text("Precise location keeps your alarm working while the screen is locked.", fontSize = 14.sp)
+}
+
+@Composable private fun SettingsScreen(settings: Preferences, save: (Preferences) -> Unit) {
+    val context = LocalContext.current
+    val soundPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            save(settings.copy(sound = uri?.toString().orEmpty()))
+        }
+    }
+    Heading("Settings")
+    Text("Appearance", fontWeight = FontWeight.Bold)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("System", "Light", "Dark").forEach { theme ->
+            FilterChip(selected = settings.theme == theme, onClick = { save(settings.copy(theme = theme)) }, label = { Text(theme) })
+        }
+    }
+    HorizontalDivider()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Vibration", Modifier.weight(1f))
+        Switch(settings.vibration, { save(settings.copy(vibration = it)) })
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Use miles", Modifier.weight(1f))
+        Switch(settings.miles, { save(settings.copy(miles = it)) })
+    }
+    Text("Default radius")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { save(settings.copy(radiusKm = settings.radiusKm - 1)) }, enabled = settings.radiusKm > 1) { Icon(Icons.Outlined.Remove, "Decrease default radius") }
+        Text(distance(settings.radiusKm * 1000.0, settings.miles))
+        IconButton(onClick = { save(settings.copy(radiusKm = settings.radiusKm + 1)) }, enabled = settings.radiusKm < 20) { Icon(Icons.Outlined.Add, "Increase default radius") }
+    }
+    TextButton(onClick = {
+        soundPicker.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                if (settings.sound.isBlank()) RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else Uri.parse(settings.sound)))
+    }) { Text("Choose alarm sound") }
+    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) }) { Text("Alarm volume settings") }
+    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }) {
+        Text("Permissions and app settings")
+    }
+    val locationAllowed = androidx.core.content.ContextCompat.checkSelfPermission(context,
+        android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    Text("Precise location · " + if (locationAllowed) "Allowed" else "Not allowed")
+    Text("Notifications · " + if (context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) "Allowed" else "Not allowed")
+    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) { Text("Battery optimization settings") }
+    Text("If your device interrupts journeys, review its battery restrictions. Tracking requires location access and an active foreground service.")
+    HorizontalDivider()
+    Text("Privacy", fontWeight = FontWeight.Bold)
+    Text("Journeys and coordinates stay on this device. StationPing has no account, advertisements or analytics. Recent destinations are stored locally. Removing the app deletes its data.")
+    Text("Station database · DataMeet · CC0", fontSize = 14.sp)
+    Text("StationPing " + BuildConfig.VERSION_NAME, fontSize = 14.sp)
+}
+
+@Composable private fun SimulatorControls(enabled: Boolean, start: (Double, Float, Boolean) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    var speed by rememberSaveable { mutableStateOf("600") }
+    var accuracy by rememberSaveable { mutableStateOf("18") }
+    var outage by rememberSaveable { mutableStateOf(false) }
+    var startLatitude by rememberSaveable { mutableStateOf("") }
+    var startLongitude by rememberSaveable { mutableStateOf("") }
+    var returnTrip by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { expanded = !expanded }) { Text("Developer journey simulator") }
+    if (expanded) {
+        Text("Leave coordinates blank to start 12 km north of the destination.")
+        OutlinedTextField(startLatitude, { startLatitude = it }, label = { Text("Starting latitude") })
+        OutlinedTextField(startLongitude, { startLongitude = it }, label = { Text("Starting longitude") })
+        OutlinedTextField(speed, { speed = it }, label = { Text("Speed in metres per second") })
+        OutlinedTextField(accuracy, { accuracy = it }, label = { Text("Accuracy in metres") })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(outage, { outage = it })
+            Text("Interrupt signal for 40 seconds")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(returnTrip, { returnTrip = it })
+            Text("Return after reaching destination")
+        }
+        val lat = startLatitude.toDoubleOrNull()
+        val lon = startLongitude.toDoubleOrNull()
+        val validStart = (startLatitude.isBlank() && startLongitude.isBlank()) ||
+            (lat != null && lon != null && validCoordinates(lat, lon))
+        val speedValue = speed.toDoubleOrNull()
+        val accuracyValue = accuracy.toFloatOrNull()
+        Primary("Start simulation", enabled && validStart && speedValue != null && speedValue.isFinite() &&
+            speedValue > 0 && accuracyValue != null && accuracyValue.isFinite() && accuracyValue >= 0) {
+            JourneySession.simulationLatitude = lat
+            JourneySession.simulationLongitude = lon
+            JourneySession.simulationReturn = returnTrip
+            start(speed.toDouble(), accuracy.toFloat(), outage)
+        }
+    }
+}
+
