@@ -148,13 +148,17 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
     LaunchedEffect(screenKey, tab, destination) { scroll.scrollTo(0) }
     MaterialTheme(colorScheme = colors) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
-            Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+            Box(Modifier.fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .imePadding()) {
+            // Let content scroll behind the gesture handle, keeping controls above it.
+            val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
             val showBar = screenKey in listOf("home", "settings", "active") &&
                 WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0
             val barHeight = 56.dp
             val bottomGap = 12.dp
             val clearance = if (showBar) barHeight + bottomGap else 0.dp
-            Column(Modifier.fillMaxSize().verticalScroll(scroll)
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).windowInsetsPadding(bottomInset)
                 .padding(horizontal = 24.dp).padding(bottom = 24.dp + clearance), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (page != "home") IconButton(onClick = { page = "home" }) {
@@ -167,9 +171,9 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                 HorizontalDivider(color = colors.onSurface.copy(alpha = .35f))
                 when {
                     journey.state == TripState.ALARM_TRIGGERED && running -> {
-                        Heading(if (journey.timed) "Backup alarm" else "Approaching your destination")
+                        Heading(if (journey.timed) "Scheduled wake-up" else "Approaching your destination")
                         Text(journey.destination?.displayName.orEmpty(), fontFamily = Editorial, fontSize = 38.sp)
-                        if (journey.timed) Text("Scheduled wake-up time reached. Arrival has not been confirmed.")
+                        if (journey.timed) Text("Your chosen time has arrived. Check your location before getting off.")
                         else Text("Alarm triggered at " + distance(journey.distanceMeters, settings.miles), fontSize = 20.sp)
                         if (journey.message.isNotBlank()) Text(journey.message)
                         Spacer(Modifier.height(48.dp))
@@ -195,7 +199,7 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                             val place = Destination(saved.getStringExtra("name").orEmpty(), saved.getDoubleExtra("lat", 0.0),
                                 saved.getDoubleExtra("lon", 0.0), saved.getStringExtra("code").orEmpty())
                             val time = saved.getLongExtra("backup", 0).takeIf { it > System.currentTimeMillis() } ?: 0L
-                            Text(if (time > 0) "Backup · " + clockLabel(time) else "No backup alarm. To add one, start a new journey.")
+                            Text(if (time > 0) "Wake me by " + clockLabel(time) else "No wake-up time set. Start a new journey to choose one.")
                             TravelAction("Resume · " + place.displayName) {
                                 start(place, (saved.getDoubleExtra("radius", 5000.0) / 1000).toInt(), false, 600.0, 18f, false, time)
                             }
@@ -296,6 +300,7 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                 val itemColors = NavigationBarItemDefaults.colors()
                 Surface(
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .windowInsetsPadding(bottomInset)
                         .padding(horizontal = 20.dp).padding(bottom = bottomGap).height(barHeight),
                     shape = pill,
                     color = colors.background,
@@ -364,7 +369,7 @@ private fun distance(meters: Double?, miles: Boolean): String {
     if (journey.simulated) Text("Simulated journey", color = MaterialTheme.colorScheme.primary)
     Heading(journey.destination?.displayName.orEmpty())
     Text("Tracking service active", fontWeight = FontWeight.Bold)
-    if (journey.backupAt > 0) Text("Backup · " + clockLabel(journey.backupAt))
+    if (journey.backupAt > 0) Text("Wake me by " + clockLabel(journey.backupAt))
     Readiness()
     HorizontalDivider()
     Text(distance(journey.distanceMeters, miles), fontFamily = Editorial, fontSize = 64.sp, lineHeight = 70.sp)
@@ -484,15 +489,17 @@ private fun clockLabel(time: Long) = java.text.SimpleDateFormat("EEE, d MMM · h
     val access = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (recovery.allowed()) pick()
     }
-    TravelAction(if (time == 0L) "Add backup alarm" else "Backup · " + clockLabel(time)) {
+    TravelAction(if (time == 0L) "Set a wake-up time" else "Wake me by " + clockLabel(time)) {
         if (recovery.allowed()) pick()
         else if (android.os.Build.VERSION.SDK_INT >= 31) {
             access.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
         }
     }
-    if (time > 0) {
-        Text("The first alarm ends tracking. A timed alarm does not confirm arrival.")
-        TextButton(onClick = { change(0) }) { Text("Remove backup") }
+    if (time == 0L) {
+        Text("Optional. Choose a time to wake up if the location alarm hasn't rung yet.", fontSize = 14.sp)
+    } else {
+        Text("The alarm rings near your destination or at this time, whichever comes first. Tracking then stops.")
+        TextButton(onClick = { change(0) }) { Text("Remove wake-up time") }
     }
 }
 

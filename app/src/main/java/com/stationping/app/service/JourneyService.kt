@@ -154,7 +154,7 @@ class JourneyService : Service() {
             if (!ringing && !recovery.schedule(trip)) {
                 trip.putExtra("backup", 0L)
                 recovery.save(trip)
-                recovery.warn("Backup alarm unavailable. Only location tracking is active.")
+                recovery.warn("Could not set your wake-up time. Only the location alarm is active.")
             }
             events.trySend { begin(trip, ringing, backup) }
         } catch (_: Exception) {
@@ -237,7 +237,7 @@ class JourneyService : Service() {
         client.removeLocationUpdates(callback)
         simulation?.cancel()
         store.setActive(true)
-        startForeground(1, notification(if (journey.timed) "Backup alarm" else "Approaching your destination", true),
+        startForeground(1, notification(if (journey.timed) "Scheduled wake-up" else "Approaching your destination", true),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         val preferences = store.preferences.first()
         val audioStarted = alarm.start(preferences.sound, preferences.vibration) {
@@ -272,7 +272,7 @@ class JourneyService : Service() {
         JourneySession.state.value = journey
         if (JourneySession.running.value) {
             val text = when (journey.state) {
-                TripState.ALARM_TRIGGERED -> if (journey.timed) "Backup alarm" else "Approaching " + journey.destination?.displayName
+                TripState.ALARM_TRIGGERED -> if (journey.timed) "Scheduled wake-up" else "Approaching " + journey.destination?.displayName
                 TripState.TRACKING -> "%.1f km to %s".format((journey.distanceMeters ?: 0.0) / 1000, journey.destination?.displayName)
                 TripState.LOCATION_UNAVAILABLE -> "Waiting for a fresh location"
                 else -> "Finding your location"

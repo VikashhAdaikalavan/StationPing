@@ -36,7 +36,7 @@ class JourneyFlowTest {
         try {
             org.junit.Assert.assertTrue(recovery.schedule(trip))
             compose.waitUntil(20000) { JourneySession.running.value && JourneySession.state.value.timed }
-            compose.onNodeWithText("Backup alarm").assertIsDisplayed()
+            compose.onNodeWithText("Scheduled wake-up").assertIsDisplayed()
             compose.onNodeWithText("Stop alarm").performScrollTo().performClick()
             compose.waitUntil(5000) { !JourneySession.running.value }
             org.junit.Assert.assertNull(recovery.read())

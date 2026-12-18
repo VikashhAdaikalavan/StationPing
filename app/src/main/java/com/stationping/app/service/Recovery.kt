@@ -68,6 +68,6 @@ class RebootReceiver : BroadcastReceiver() {
         val recovery = Recovery(context)
         val trip = recovery.read() ?: return
         recovery.save(trip.putExtra("backup", 0L).putExtra("ringing", false))
-        recovery.warn("Phone restarted. Open StationPing to resume your journey and reset any backup alarm.")
+        recovery.warn("Phone restarted. Open StationPing to resume your journey and set your wake-up time again.")
     }
 }
