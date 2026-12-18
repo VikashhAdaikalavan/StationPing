@@ -115,6 +115,12 @@ class JourneyFlowTest {
         compose.onNodeWithText("Area, village or town").performTextInput("Koramangala")
         val district = "Bangalore Urban, Karnataka"
         awaitText(district)
+        compose.onNodeWithText(district).assert(hasText("KA"))
+        compose.activityRule.scenario.onActivity { activity ->
+            androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+        }
+        capture("bus-results.png")
         compose.onNodeWithText(district).performScrollTo().performClick()
         awaitText("Bus area · " + district)
         capture("bus-selected.png")
@@ -170,7 +176,9 @@ class JourneyFlowTest {
         capture("train-selected.png")
         compose.onRoot().performTouchInput { swipeUp(startY = centerY, endY = 0f) }
         compose.waitForIdle()
-        val lastLine = compose.onNodeWithText("Location stays on your device.").fetchSemanticsNode().boundsInRoot
+        val lastLine = compose.onNodeWithText("Optional. Set a time", substring = true).fetchSemanticsNode().boundsInRoot
+        val wakeButton = compose.onNodeWithText("Set a wake-up time").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(wakeButton.bottom <= lastLine.top)
         val barIcon = compose.onNodeWithContentDescription("Train").fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertTrue(lastLine.height > 0 && lastLine.bottom < barIcon.top)
         compose.onNodeWithText("Start journey").assertIsDisplayed()

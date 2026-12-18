@@ -86,25 +86,25 @@ private fun TravelSearch(selectArea: ((Destination) -> Unit)? = null) {
             results.isEmpty() -> Text("No matches in this offline list. Try another spelling.")
             number.isEmpty() -> {
                 if (results.size == 30) Text("Showing 30 matches. Type more to narrow your search.")
-                if (!bus) {
-                    Column {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.primary)
-                        results.forEach { row -> TrainResult(row) { number = row.substringBefore('\t') } }
-                    }
-                } else results.forEach { row ->
-                    val fields = row.split('\t', limit = 5)
-                    TextButton(onClick = {
-                        if (selectArea != null) selectArea(Destination(fields[0], fields[2].toDouble(), fields[3].toDouble(),
-                            "Bus area · " + fields[1] + " · " + fields[2] + ", " + fields[3]))
-
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f)) {
-                            Text(fields[0], style = MaterialTheme.typography.titleMedium)
-                            Text(fields[1])
-                            Text(fields[2] + ", " + fields[3])
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.primary)
+                    results.forEach { row ->
+                        if (selectArea == null) {
+                            TrainResult(row) { number = row.substringBefore('\t') }
+                        } else {
+                            val fields = remember(row) { row.split('\t', limit = 5) }
+                            val state = when (fields[1].substringAfterLast(", ")) {
+                                "Tamil Nadu" -> "TN"
+                                "Karnataka" -> "KA"
+                                else -> "Bus"
+                            }
+                            val coordinates = fields[2] + ", " + fields[3]
+                            TravelResult(state, fields[0], fields[1], coordinates) {
+                                selectArea(Destination(fields[0], fields[2].toDouble(), fields[3].toDouble(),
+                                    "Bus area · " + fields[1] + " · " + coordinates))
+                            }
                         }
                     }
-                    HorizontalDivider()
                 }
             }
             else -> {
@@ -168,11 +168,17 @@ private fun TrainResult(row: String, open: () -> Unit) {
     val fields = remember(row) { row.split('\t', limit = 4) }
     val origin = fields.getOrNull(2)?.substringBefore('|')
     val destination = row.substringAfterLast('\t').substringBefore('|')
-    RailResult(fields[0], fields[1], origin?.let { "$it  →  $destination" }, open)
+    TravelResult(fields[0], fields[1], origin?.let { "$it  →  $destination" }, open = open)
 }
 
 @Composable
-internal fun RailResult(code: String, name: String, route: String? = null, open: () -> Unit) {
+internal fun TravelResult(
+    code: String,
+    name: String,
+    detail: String? = null,
+    coordinates: String? = null,
+    open: () -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clickable(onClick = open).padding(vertical = 16.dp),
@@ -186,9 +192,12 @@ internal fun RailResult(code: String, name: String, route: String? = null, open:
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(name, fontFamily = Editorial, fontSize = 24.sp, lineHeight = 27.sp)
-            if (route != null) {
-                Text(route, fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp, letterSpacing = 1.sp, color = colors.primary)
+            if (detail != null) {
+                Text(detail, fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp, letterSpacing = if (coordinates == null) 1.sp else 0.sp, color = colors.primary)
+            }
+            if (coordinates != null) {
+                Text(coordinates, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         }
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.primary)

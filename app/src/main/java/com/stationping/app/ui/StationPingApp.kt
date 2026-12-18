@@ -292,7 +292,6 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                             if (testing) testPlayer.stop() else testPlayer.start(settings.sound, settings.vibration)
                             testing = !testing
                         }
-                        BackupPicker(backup) { backup = it }
                         Readiness()
                         Primary("Start journey", destination != null) {
                             testPlayer.stop(); testing = false
@@ -305,6 +304,9 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                             }
                         }
                         Text("Location stays on your device.", fontSize = 13.sp, color = colors.onSurface.copy(alpha = .7f))
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            BackupPicker(backup) { backup = it }
+                        }
                     }
                 }
             }
@@ -482,7 +484,7 @@ private fun distance(meters: Double?, miles: Boolean): String {
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.primary)
                 matches.orEmpty().forEach { station ->
-                    RailResult(station.code, station.name) { select(station) }
+                    TravelResult(station.code, station.name) { select(station) }
                 }
             }
         }
@@ -520,7 +522,7 @@ private fun clockLabel(time: Long) = java.text.SimpleDateFormat("EEE, d MMM · h
         }
     }
     if (time == 0L) {
-        Text("Optional. Choose a time to wake up if the location alarm hasn't rung yet.", fontSize = 14.sp)
+        Text("Optional. Set a time before starting your journey. The alarm rings at that time only if your location alarm hasn't already rung.", fontSize = 14.sp)
     } else {
         Text("The alarm rings near your destination or at this time, whichever comes first. Tracking then stops.")
         TextButton(onClick = { change(0) }) { Text("Remove wake-up time") }
