@@ -174,7 +174,7 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
             Column(Modifier.fillMaxSize().then(capture).verticalScroll(scroll).windowInsetsPadding(bottomInset)
                 .padding(horizontal = 24.dp).padding(bottom = 24.dp + clearance), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (page != "home") IconButton(onClick = { page = "home" }) {
+                    if (page == "timetable") IconButton(onClick = { page = "home" }) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
                     }
                     Text("Station", fontFamily = Editorial, fontWeight = FontWeight.Bold, fontSize = 25.sp)
@@ -332,7 +332,7 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                             }
                         })
                     }
-                    Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = if (backdrop == null) .95f else .78f)))
+                    Box(Modifier.fillMaxSize().background(colors.background.copy(alpha = if (backdrop == null) .90f else .58f)))
                     Row(Modifier.selectableGroup().padding(horizontal = 8.dp, vertical = 4.dp)) {
                         val modes = if (journey.active && running) listOf(tab, "Settings")
                             else listOf("Train", "Bus", "Anywhere", "Settings")
@@ -478,15 +478,13 @@ private fun distance(meters: Double?, miles: Boolean): String {
                 matches.isNullOrEmpty() -> Text("No matching stations. Try another station name or code.")
             }
         }
-        matches.orEmpty().forEach { station ->
-            TextButton(onClick = { select(station) }, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text(station.name, fontSize = 20.sp, fontFamily = Editorial)
-                    Text(station.code, fontSize = 14.sp)
+        if (!matches.isNullOrEmpty()) {
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.primary)
+                matches.orEmpty().forEach { station ->
+                    RailResult(station.code, station.name) { select(station) }
                 }
-                Icon(Icons.Outlined.ChevronRight, null)
             }
-            HorizontalDivider()
         }
         Text("Station coordinates from DataMeet (CC0). Confirm the selected stop before starting.", fontSize = 13.sp)
     }

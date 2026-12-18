@@ -165,23 +165,29 @@ private fun TravelSearch(selectArea: ((Destination) -> Unit)? = null) {
 
 @Composable
 private fun TrainResult(row: String, open: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val fields = remember(row) { row.split('\t', limit = 4) }
     val origin = fields.getOrNull(2)?.substringBefore('|')
     val destination = row.substringAfterLast('\t').substringBefore('|')
+    RailResult(fields[0], fields[1], origin?.let { "$it  →  $destination" }, open)
+}
+
+@Composable
+internal fun RailResult(code: String, name: String, route: String? = null, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clickable(onClick = open).padding(vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(shape = RoundedCornerShape(4.dp), color = colors.secondaryContainer) {
-            Text(fields[0], Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            Text(code, Modifier.widthIn(min = 64.dp).padding(horizontal = 9.dp, vertical = 6.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 15.sp)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(fields[1], fontFamily = Editorial, fontSize = 24.sp, lineHeight = 27.sp)
-            if (origin != null) {
-                Text("$origin  →  $destination", fontWeight = FontWeight.SemiBold,
+            Text(name, fontFamily = Editorial, fontSize = 24.sp, lineHeight = 27.sp)
+            if (route != null) {
+                Text(route, fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp, letterSpacing = 1.sp, color = colors.primary)
             }
         }
