@@ -204,6 +204,12 @@ class JourneyFlowTest {
         compose.onNodeWithText("Find your train stops").performScrollTo().performClick()
         compose.onNodeWithText("Train number or name").performTextInput("Charminr")
         awaitText("12760")
+        compose.onNodeWithText("12760").performScrollTo()
+        compose.activityRule.scenario.onActivity { activity ->
+            androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+        }
+        capture("train-results.png")
         compose.onNodeWithText("12760").performScrollTo().performClick()
         awaitText("12760 · Charminar Express")
         awaitText("TBM · TAMBARAM")

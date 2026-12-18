@@ -72,7 +72,7 @@ private val Apricot = Color(0xFFFFB28E)
 private val Peach = Color(0xFFFFD6BC)
 private val FieldShape = RoundedCornerShape(4.dp)
 private val Teal = Color(0xFF167568)
-private val Editorial = FontFamily(
+internal val Editorial = FontFamily(
     Font(R.font.instrument_serif),
     Font(R.font.instrument_serif_italic, style = FontStyle.Italic)
 )

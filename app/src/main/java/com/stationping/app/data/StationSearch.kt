@@ -91,7 +91,7 @@ fun rankedTrains(query: String, rows: Sequence<String>): List<String> {
                 }
             }
         }
-        rank to (number + "\t" + name)
+        rank to row
     }.sortedBy { it.first }.take(30).map { it.second }.toList()
 }
 
