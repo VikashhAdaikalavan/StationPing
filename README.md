@@ -73,3 +73,9 @@ Initial acquisition and the last 10 km before the alarm boundary use 5-second re
 Version 1.0.0 release preparation and signing continuity are documented in docs/RELEASE-1.0.0.md.
 Station search ignores case, spacing and punctuation. Exact matches rank first. Check the displayed station code before selecting a suggested match. Clearing a timetable filter restores route order.
 Find your train stops supports fuzzy train names such as Charminr and partial numbers such as 1276. Exact numbers appear first. Confirm the train number before choosing among similar results.
+
+## Direct APK updates (1.1.0)
+
+Open Settings and scroll to Check for updates. Automatic checks are off by default. When enabled, the app checks on foreground entry after 24 hours since the last successful check. Failed checks can retry on later opens. No background polling. The app skips checks during journeys.
+
+Tap Download to fetch the signed APK from the latest stable GitHub release. Tap Install and follow Android prompts. If Android asks, allow installs from StationPing, return and tap Install again. An expired cache file needs another download. Simulator builds use a different signing key and cannot install release updates.

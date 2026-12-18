@@ -143,6 +143,18 @@ class JourneyFlowTest {
         awaitText("TBM · TAMBARAM")
     }
 
+    @Test fun update_check_is_optional_and_handles_offline_devices() {
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Check for updates").performScrollTo().performClick()
+        compose.waitUntil(25000) {
+            listOf("up to date", "Couldn’t check GitHub", "Update available").any {
+                compose.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        compose.onNodeWithText("Check for updates").performScrollTo().assertIsEnabled()
+        capture("updates.png")
+    }
+
     private fun awaitText(text: String) {
         compose.waitUntil(15_000) {
             compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -161,7 +173,3 @@ class JourneyFlowTest {
         image.recycle()
     }
 }
-
-
-
-

@@ -68,6 +68,7 @@ private val Editorial = FontFamily(
 
 @Composable
 fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) -> Unit) {
+    val updates: UpdateModel = viewModel()
     val model: AppViewModel = viewModel()
     val settings by model.preferences.collectAsStateWithLifecycle()
     val stations by model.destinations.collectAsStateWithLifecycle()
@@ -130,6 +131,10 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
     BackHandler(page != "home") { page = "home" }
     val scroll = rememberScrollState()
     val screenScope = rememberCoroutineScope()
+    androidx.lifecycle.compose.LifecycleResumeEffect(running) {
+        if (!running) updates.checkOnOpen()
+        onPauseOrDispose { }
+    }
     val screenKey = when {
         journey.state == TripState.ALARM_TRIGGERED && running -> "alarm"
         page == "settings" -> "settings"
@@ -163,7 +168,10 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                         Primary("Stop alarm") { context.startService(Intent(context, JourneyService::class.java).setAction("STOP")) }
                     }
                     page == "timetable" -> TimetablePage()
-                    page == "settings" -> SettingsScreen(settings, model::save)
+                    page == "settings" -> {
+                        SettingsScreen(settings, model::save)
+                        UpdateSettings(updates, running)
+                    }
                     journey.active && running -> ActiveJourney(journey, settings.miles) {
                         context.startService(Intent(context, JourneyService::class.java).setAction("CANCEL"))
                     }
@@ -174,6 +182,9 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                         }
                         if (journey.state == TripState.COMPLETED) Text("Journey completed. Ready for your next stop.")
                         if (journey.state == TripState.CANCELLED) Text("Journey cancelled.")
+                        if (updates.automatic && updates.available != null) {
+                            TravelAction("Update available · " + updates.available) { page = "settings" }
+                        }
                         val selected = destination
                         if (selected == null) {
                             searchState.SaveableStateProvider(tab) {

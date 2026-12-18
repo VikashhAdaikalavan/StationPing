@@ -17,3 +17,4 @@ Debug builds expose the journey simulator. Release builds hide it and reject sim
 
 Force-stop, unavailable location, denied permissions, device power restrictions and muted alarm audio can prevent alerts. The app reports observable interruption and signal loss. It cannot notify the user while Android has prevented all execution.
 Version 1.0.0 signed artifacts are in dist/1.0.0. See docs/RELEASE-1.0.0.md for key backup and signing instructions. Complete the remaining release evidence and Play Console declarations before public rollout.
+For the direct distribution updater, publish a stable vX.Y.Z tag with StationPing-X.Y.Z.apk on VikashhAdaikalavan/StationPing. Increase versionCode, keep the release signing key, and verify the GitHub asset SHA-256 digest. Versions before 1.1.0 need one manual upgrade. Review REQUEST_INSTALL_PACKAGES and remove the self-updater before any Play distribution.

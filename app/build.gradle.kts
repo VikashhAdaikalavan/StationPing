@@ -13,8 +13,8 @@ android {
         val form = providers.gradleProperty("stationPingFormId").orNull.orEmpty()
         require(form.matches(Regex("[A-Za-z0-9]*")))
         buildConfigField("String", "FORM_ID", "\"$form\"")
-        versionCode = 6
-        versionName = "1.0.4"
+        versionCode = 7
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
