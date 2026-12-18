@@ -2,6 +2,14 @@
 
 Native Android destination alarms for train and bus journeys, built with Kotlin, Compose and an offline station list. The colorful Editorial design uses cream, peach, sky blue, coral and teal, with an OLED dark theme.
 
+## License
+
+Copyright © 2026 VikashhAdaikalavan. All rights reserved.
+
+You may install and use the [official APK](https://github.com/VikashhAdaikalavan/StationPing/releases/latest) for personal, noncommercial use. Share the release link instead of redistributing the APK. Building, modifying or reusing StationPing requires prior written permission, subject to the exceptions in the [proprietary license](LICENSE).
+
+Third-party [data](DATA_SOURCES.md), [fonts](app/src/main/assets/InstrumentSerif-OFL.txt) and dependencies retain their own terms.
+
 ## Development
 
 Minimum Android version is 10 (API 29). The build uses AGP 9.0.1, Gradle 9.1.0 and Java source level 17. This workspace uses Oracle JDK 24.0.2. Install Android SDK platform 36 and build tools 36.0.0.

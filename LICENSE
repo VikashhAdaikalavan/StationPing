@@ -1,0 +1,49 @@
+StationPing Proprietary License
+
+Copyright (c) 2026 VikashhAdaikalavan. All rights reserved.
+
+Scope
+
+This license covers the original StationPing source code, compiled software,
+artwork, interface designs and documentation owned by the copyright holder.
+
+Personal use
+
+The copyright holder grants you a free, nonexclusive, nontransferable license
+to download, install, update and run unmodified official StationPing APKs on
+devices you own or control for personal, noncommercial use. You may share
+links to the official releases at
+https://github.com/VikashhAdaikalavan/StationPing/releases.
+
+Restrictions
+
+Except as expressly permitted here, you need prior written permission from
+the copyright holder to do any of the following:
+
+- Copy, build, modify, translate or create derivative works from the covered
+  materials, or reuse any part of them in another project.
+- Publish, redistribute, mirror, repackage, rebrand, sell, rent, sublicense
+  or commercially exploit the covered materials.
+- Reverse engineer, decompile or disassemble the software.
+- Remove or alter copyright, attribution or other proprietary notices.
+
+No trademark rights are granted. Permission requests may be directed to
+https://github.com/VikashhAdaikalavan.
+
+Exceptions
+
+These restrictions do not limit rights that applicable law protects from
+contractual restriction or rights granted under GitHub's Terms of Service,
+including viewing and forking a public repository through GitHub.
+
+Third-party software, fonts, datasets and other third-party materials remain
+subject to their own terms. This license does not restrict rights granted
+under those terms. See DATA_SOURCES.md, app/src/main/assets/InstrumentSerif-OFL.txt
+and the notices supplied with individual dependencies.
+
+Disclaimer
+
+To the extent permitted by applicable law, the software is provided as is,
+without warranties of any kind. The copyright holder does not guarantee
+timely alarms, accurate location fixes or correct travel data and disclaims
+liability for damages arising from use of the software.
