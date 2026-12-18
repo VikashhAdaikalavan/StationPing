@@ -117,3 +117,6 @@ The Train header now contains only the wordmark and Settings. Find your train st
 Current palette supersedes earlier button colours. Enabled primary actions, radius panels and selected navigation indicators share brick #923F39 in light mode and rosewood #803C49 in dark mode. Use cream text, apricot secondary actions on midnight plum, and a black light-mode outline for Find your train stops.
 Location checks uses three selectable chips in Settings. Show the selected far interval and the shared 5-second approach rule with the preferred distance units.
 Change destination uses a full-width 48 dp minimum action row aligned with the destination text, a thin top rule and a trailing edit icon.
+Version 1.0.1 uses 52 dp minimum secondary actions with peach or plum fills, accent outlines, aligned icons and labels. A play or stop symbol shows the available test alarm action. External settings use a northeast arrow.
+Version 1.0.2 replaces boxed secondary actions with underlined Instrument Serif italics. Settings use aligned rows, trailing chevrons and fine rules. Reserve solid fills for primary actions and stopping an active alarm.
+The official railway enquiry uses a full-width outlined capsule. Station results put exact codes and names ahead of prefixes and spelling suggestions.

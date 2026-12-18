@@ -71,3 +71,5 @@ Choose Settings → Location checks. The preference persists and applies during 
 
 Initial acquisition and the last 10 km before the alarm boundary use 5-second requests in every mode. Longer intervals mean less frequent distance updates. Battery savings vary by device.
 Version 1.0.0 release preparation and signing continuity are documented in docs/RELEASE-1.0.0.md.
+Station search ignores case, spacing and punctuation. Exact matches rank first. Check the displayed station code before selecting a suggested match. Clearing a timetable filter restores route order.
+Find your train stops supports fuzzy train names such as Charminr and partial numbers such as 1276. Exact numbers appear first. Confirm the train number before choosing among similar results.

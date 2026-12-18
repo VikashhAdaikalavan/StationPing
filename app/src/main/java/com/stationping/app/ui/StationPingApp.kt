@@ -233,10 +233,13 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                             }
                         }
 
-                        TextButton(onClick = {
+                        TravelAction(
+                            if (testing) "Stop test alarm" else "Test alarm",
+                            active = testing
+                        ) {
                             if (testing) testPlayer.stop() else testPlayer.start(settings.sound, settings.vibration)
                             testing = !testing
-                        }) { Text(if (testing) "Stop test alarm" else "Test alarm") }
+                        }
                         Readiness()
                         Primary("Start journey", destination != null) {
                             testPlayer.stop(); testing = false
@@ -359,13 +362,24 @@ private fun distance(meters: Double?, miles: Boolean): String {
             modifier = Modifier.fillMaxWidth())
         FindStops(timetable)
         if (error.isNotBlank()) Text(error)
-        val matches = remember(query, stations) {
-            if (query.isBlank()) emptyList() else stations.filter {
-                it.name.contains(query.trim(), true) || it.code.contains(query.trim(), true)
-            }.sortedBy { !it.code.equals(query.trim(), true) }.take(25)
+        val matches by key(query, stations) {
+            produceState<List<Destination>?>(null) {
+                value = if (query.isBlank()) emptyList() else {
+                    delay(100)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        com.stationping.app.data.rankedStations(query, stations, { it.code }, { it.name }).take(25)
+                    }
+                }
+            }
         }
-        if (query.isNotBlank() && matches.isEmpty()) Text(if (stations.isEmpty()) "Loading station list…" else "No matching stations. Try another station name or code.")
-        matches.forEach { station ->
+        if (query.isNotBlank() && error.isBlank()) {
+            when {
+                stations.isEmpty() -> Text("Loading station list…")
+                matches == null -> Text("Searching…")
+                matches.isNullOrEmpty() -> Text("No matching stations. Try another station name or code.")
+            }
+        }
+        matches.orEmpty().forEach { station ->
             TextButton(onClick = { select(station) }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f)) {
                     Text(station.name, fontSize = 20.sp, fontFamily = Editorial)
@@ -440,22 +454,31 @@ private fun distance(meters: Double?, miles: Boolean): String {
         Text(distance(settings.radiusKm * 1000.0, settings.miles))
         IconButton(onClick = { save(settings.copy(radiusKm = settings.radiusKm + 1)) }, enabled = settings.radiusKm < 20) { Icon(Icons.Outlined.Add, "Increase default radius") }
     }
-    TextButton(onClick = {
-        soundPicker.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
-                if (settings.sound.isBlank()) RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else Uri.parse(settings.sound)))
-    }) { Text("Choose alarm sound") }
-    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) }) { Text("Alarm volume settings") }
-    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }) {
-        Text("Permissions and app settings")
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .22f))
+        TravelAction("Choose alarm sound", settingsRow = true) {
+            soundPicker.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                    if (settings.sound.isBlank()) RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else Uri.parse(settings.sound)))
+        }
+        TravelAction("Alarm volume settings", settingsRow = true) {
+            context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS))
+        }
+        TravelAction("Permissions and app settings", settingsRow = true) {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+        }
     }
     val locationAllowed = androidx.core.content.ContextCompat.checkSelfPermission(context,
         android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
     Text("Precise location · " + if (locationAllowed) "Allowed" else "Not allowed")
     Text("Notifications · " + if (context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) "Allowed" else "Not allowed")
-    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) { Text("Battery optimization settings") }
+    Column {
+        TravelAction("Battery optimization settings", settingsRow = true) {
+            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
     Text("If your device interrupts journeys, review its battery restrictions. Tracking requires location access and an active foreground service.")
     HorizontalDivider()
     Text("Privacy", fontWeight = FontWeight.Bold)
@@ -553,3 +576,40 @@ private fun FindStops(open: () -> Unit) {
 }
 
 
+
+@Composable
+internal fun TravelAction(
+    label: String,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    settingsRow: Boolean = false,
+    action: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    if (settingsRow) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action)
+                .heightIn(min = 56.dp).padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, Modifier.weight(1f), fontFamily = Editorial, fontSize = 23.sp, lineHeight = 28.sp)
+            Icon(Icons.Outlined.ChevronRight, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+        }
+        HorizontalDivider(color = colors.onSurface.copy(alpha = .22f))
+    } else {
+        TextButton(
+            onClick = action, enabled = enabled, shape = FieldShape,
+            modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = if (active) 16.dp else 0.dp, vertical = 6.dp),
+            colors = ButtonDefaults.textButtonColors(
+                containerColor = if (active) colors.secondaryContainer else Color.Transparent,
+                contentColor = if (active) colors.onSecondaryContainer else colors.primary
+            )
+        ) {
+            Column(Modifier.width(IntrinsicSize.Max)) {
+                Text(label, fontFamily = Editorial, fontStyle = FontStyle.Italic, fontSize = 23.sp, lineHeight = 28.sp)
+                if (!active) HorizontalDivider(color = LocalContentColor.current.copy(alpha = .72f))
+            }
+        }
+    }
+}

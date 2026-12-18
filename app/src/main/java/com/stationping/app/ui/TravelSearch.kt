@@ -17,14 +17,14 @@ internal fun TimetablePage() {
     Heading("Train timetable")
     val context = LocalContext.current
     var unavailable by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = {
+    OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
         val url = android.net.Uri.parse("https://www.indianrail.gov.in/enquiry/SCHEDULE/TrainSchedule.html")
         try {
             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url))
         } catch (_: android.content.ActivityNotFoundException) {
             unavailable = true
         }
-    }, modifier = Modifier.fillMaxWidth()) { Text("Check Indian Railways · reserved trains ↗") }
+    }) { Text("Check Indian Railways · reserved trains") }
     if (unavailable) Text("Open indianrail.gov.in in a browser to check the schedule.")
     TravelSearch()
 }
@@ -48,7 +48,7 @@ private fun TravelSearch(selectArea: ((Destination) -> Unit)? = null) {
         else "Historical timetable. Indian Railways may change stops and times. Confirm with IRCTC before travel.")
     if (!bus) {
         var reporting by rememberSaveable { mutableStateOf(false) }
-        TextButton(onClick = { reporting = true }) { Text("Report a mistake") }
+        TravelAction("Report a mistake") { reporting = true }
         if (reporting) MistakeDialog(number.ifBlank { term.take(60) }) { reporting = false }
     }
     if (number.isEmpty()) {
@@ -64,18 +64,18 @@ private fun TravelSearch(selectArea: ((Destination) -> Unit)? = null) {
             value = withContext(Dispatchers.IO) {
                 try {
                     assets.open(if (bus) "areas.tsv" else "rail.tsv").bufferedReader().useLines { lines ->
-                        lines.filter { line ->
-                            ensureActive()
-                            val key = line.substringBefore('\t')
-                            if (number.isNotEmpty()) key == number
-                            else key.contains(term, true) || (!bus && line.substringAfter('\t').substringBefore('\t').contains(term, true))
-                        }.sortedBy { !it.substringBefore('\t').equals(term, true) }
-                            .take(30).toList()
+                        val records = lines.onEach { ensureActive() }
+                        when {
+                            number.isNotEmpty() -> records.filter { it.substringBefore('\t') == number }.take(1).toList()
+                            !bus -> com.stationping.app.data.rankedTrains(term, records)
+                            else -> records.filter { it.substringBefore('\t').contains(term, true) }
+                                .sortedBy { !it.substringBefore('\t').equals(term, true) }.take(30).toList()
+                        }
                     }
                 } catch (_: java.io.IOException) { emptyList() }
             }
         }
-        val results = rows
+        val results = rows?.takeIf { number.isEmpty() || it.isEmpty() || it.first().count { c -> c == '\t' } > 1 }
         when {
             results == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
             results.isEmpty() -> Text("No matches in this offline list. Try another spelling.")
@@ -100,18 +100,19 @@ private fun TravelSearch(selectArea: ((Destination) -> Unit)? = null) {
             else -> {
                 val route = remember(results) { results.first().split('\t') }
                 Text(route[0] + " · " + route[1], style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = { number = ""; filter = "" }) { Text("Change train") }
+                TravelAction("Change train") { number = ""; filter = "" }
                 OutlinedTextField(filter, { filter = it }, singleLine = true, label = { Text("Station name or code") })
                 Text("Scheduled halts · IST")
 
                 val points = remember(route) { route.drop(2).map { it.split('|') } }
                 val stops = remember(points, filter) {
-                    points.filterIndexed { index, point ->
+                    val halts = points.filterIndexed { index, point ->
                         index == 0 || index == points.lastIndex ||
                             (point[2] != "-" && point[3] != "-" && point[2] != point[3])
-                    }.filter {
-                        it[0].contains(filter.trim(), true) || it[4].contains(filter.trim(), true)
                     }
+                    if (filter.isBlank()) halts else com.stationping.app.data.rankedStations(
+                        filter, halts, { it[0] }, { it[4] }
+                    )
                 }
                 if (stops.isEmpty()) Text("No matching station on this route.")
                 stops.forEach { stop ->
@@ -167,11 +168,11 @@ private fun MistakeDialog(initialTrain: String, close: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall)
                 if (failed) Text("Delivery unconfirmed. Check your connection or copy the report.")
                 if (unavailable) Text("No browser available. Copy the report instead.")
-                TextButton(enabled = valid, onClick = {
+                TravelAction("Copy report", enabled = valid) {
                     context.getSystemService(android.content.ClipboardManager::class.java)
                         .setPrimaryClip(android.content.ClipData.newPlainText("Timetable report", title + "\n" + details.trim()))
                     android.widget.Toast.makeText(context, "Report copied", android.widget.Toast.LENGTH_SHORT).show()
-                }) { Text("Copy report") }
+                }
             }
         },
         dismissButton = { TextButton(enabled = !sending, onClick = close) { Text("Cancel") } },

@@ -38,3 +38,6 @@ Report form verified on API 36 for train prefill, required fields, cancellation 
 Reviewed selected Chennai Beach in light and dark modes and the dark settings screen. Four emulator tests and 12 unit tests passed.
 Location checks passed 13 JVM tests and 5 emulator tests, including the boundary override and reopening Saver settings. Battery savings have not been measured on physical devices.
 Version 1.0.0 (2) passed 13 JVM and 5 debug instrumentation tests on API 36. Release lint reported zero errors and five UseKtx suggestions. APK signature, package metadata and AAB JAR signature verified. Physical release testing pending.
+Version 1.0.1 passed 13 JVM and 5 emulator tests. Reviewed train, timetable and dark settings screenshots.
+1.0.3 passed 15 JVM and five emulator tests. Search fixtures cover code priority, spacing, transpositions, missing letters and unrelated queries.
+1.0.4 passed 17 JVM and six emulator tests including fuzzy train search and selecting 12760.

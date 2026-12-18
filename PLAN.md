@@ -13,3 +13,4 @@ The approved colorful Editorial G design is implemented. See DESIGN.md for visua
 Travel expansion implemented locally. Historical rail search and Tamil Nadu/Karnataka area search use offline indexes. Current train service and delay data remain unavailable.
 Station alarm setup is independent of the optional historical timetable.
 Version 1.0.0 code 2 packaged and signed for internal testing. Public rollout remains pending physical validation and publisher setup.
+1.0.4 packages fuzzy train and station search for direct APK distribution.

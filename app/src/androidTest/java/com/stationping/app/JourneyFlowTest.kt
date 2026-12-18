@@ -112,6 +112,9 @@ class JourneyFlowTest {
         compose.onNodeWithText("Dark").performClick()
         compose.waitForIdle()
         capture("settings-dark.png")
+        compose.onNodeWithText("Battery optimization settings").performScrollTo()
+        capture("actions-dark.png")
+        compose.onNodeWithContentDescription("Back").performScrollTo()
         compose.onNodeWithContentDescription("Back").performClick()
         capture("train-dark.png")
         compose.onNodeWithContentDescription("Settings").performClick()
@@ -129,6 +132,15 @@ class JourneyFlowTest {
         capture("location-checks.png")
         compose.onNodeWithText("Balanced").performClick()
         awaitText("Every 60 seconds")
+    }
+
+    @Test fun typo_opens_only_selected_train() {
+        compose.onNodeWithText("Find your train stops").performScrollTo().performClick()
+        compose.onNodeWithText("Train number or name").performTextInput("Charminr")
+        awaitText("12760")
+        compose.onNodeWithText("12760").performScrollTo().performClick()
+        awaitText("12760 · Charminar Express")
+        awaitText("TBM · TAMBARAM")
     }
 
     private fun awaitText(text: String) {
