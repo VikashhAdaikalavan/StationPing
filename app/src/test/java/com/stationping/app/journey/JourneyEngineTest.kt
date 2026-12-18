@@ -83,4 +83,13 @@ class JourneyEngineTest {
         assertEquals(5000L, updateIntervalMillis(21000.0, 20000.0))
         assertEquals(60000L, updateIntervalMillis(100000.0, 5000.0))
     }
+    @Test fun saver_slows_far_checks_but_preserves_approach_checks() {
+        assertEquals(120000L, updateIntervalMillis(50000.0, 5000.0, CheckMode.SAVER))
+        assertEquals(60000L, updateIntervalMillis(30001.0, 20000.0, CheckMode.SAVER))
+        assertEquals(30000L, updateIntervalMillis(16000.0, 5000.0, CheckMode.SAVER))
+        assertEquals(15000L, updateIntervalMillis(50000.0, 5000.0, CheckMode.FREQUENT))
+        CheckMode.entries.forEach {
+            assertEquals(5000L, updateIntervalMillis(30000.0, 20000.0, it))
+        }
+    }
 }

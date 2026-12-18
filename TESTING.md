@@ -29,3 +29,12 @@ A separate screen-off simulation with MYSORE JN showed a Stop alarm notification
 Gradle reports are under app/build/reports/tests/testDebugUnitTest and app/build/reports/androidTests/connected/debug.
 
 On December 18, the optimized release APK passed release lint and APK signature verification. The local debug key signs this test copy. Installation and cold launch succeeded on API 36. The home screen displayed the 5 km radius, search, recents, manual entry and alarm controls. The automated journey used the simulator build.
+Travel update: 12 JVM tests and 3 Android 16 emulator tests passed. For train 12001 the test excludes BPL and SUW, retains NDLS and selects JHS. Bus district selection and background simulated arrival passed. Lint reported 0 errors and 6 warnings.
+Bottom navigation update passed 12 JVM and 4 emulator tests, including lowercase msb on 40514 and preservation of MSB · CHENNAI BEACH across a Bus round trip. Lint reported 0 errors and 6 warnings.
+Direct station search passed 12 unit tests and 4 emulator tests. Searching msb without a train number selected Chennai Beach. Viewing train 12001 and returning preserved MSB and 6 km.
+Origin display verified for 12001, BPL at 14:40 in the historical archive. All 12 unit and 4 emulator tests passed.
+Charminar update verified 19 entries per direction and HYB/TBM endpoints in the generated archive. All 12 unit tests and 4 emulator tests passed.
+Report form verified on API 36 for train prefill, required fields, cancellation and alarm preservation. No public issue submitted. All 4 device tests and 12 unit tests passed.
+Reviewed selected Chennai Beach in light and dark modes and the dark settings screen. Four emulator tests and 12 unit tests passed.
+Location checks passed 13 JVM tests and 5 emulator tests, including the boundary override and reopening Saver settings. Battery savings have not been measured on physical devices.
+Version 1.0.0 (2) passed 13 JVM and 5 debug instrumentation tests on API 36. Release lint reported zero errors and five UseKtx suggestions. APK signature, package metadata and AAB JAR signature verified. Physical release testing pending.

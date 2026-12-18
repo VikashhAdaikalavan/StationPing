@@ -10,3 +10,6 @@ The approved colorful Editorial G design is implemented. See DESIGN.md for visua
 - [x] 6. Bundle the station list, filter invalid records and support offline search, recents and manual coordinates.
 - [ ] 7. Complete physical journey, battery, accessibility and cross-version testing. Verify launch-region station accuracy.
 - [ ] 8. Complete the release checks in RELEASE.md, supply publisher details and sign with the publisher upload key.
+Travel expansion implemented locally. Historical rail search and Tamil Nadu/Karnataka area search use offline indexes. Current train service and delay data remain unavailable.
+Station alarm setup is independent of the optional historical timetable.
+Version 1.0.0 code 2 packaged and signed for internal testing. Public rollout remains pending physical validation and publisher setup.

@@ -1,6 +1,7 @@
 package com.stationping.app.data
 
 import android.content.Context
+import com.stationping.app.journey.CheckMode
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.stationping.app.journey.Destination
@@ -16,10 +17,12 @@ data class Preferences(
     val miles: Boolean = false,
     val sound: String = "",
     val recents: List<Destination> = emptyList(),
-    val interrupted: Boolean = false
+    val interrupted: Boolean = false,
+    val checkMode: CheckMode = CheckMode.BALANCED
 )
 
 class AppStore(private val context: Context) {
+    private val mode = stringPreferencesKey("checkMode")
     private val radius = intPreferencesKey("radius")
     private val vibration = booleanPreferencesKey("vibration")
     private val theme = stringPreferencesKey("theme")
@@ -31,7 +34,8 @@ class AppStore(private val context: Context) {
         Preferences(
             (values[radius] ?: 5).coerceIn(1, 20), values[vibration] ?: true,
             values[theme] ?: "System", values[miles] ?: false, values[sound] ?: "",
-            decode(values[recents] ?: "[]"), values[active] ?: false
+            decode(values[recents] ?: "[]"), values[active] ?: false,
+            CheckMode.entries.firstOrNull { it.name == values[mode] } ?: CheckMode.BALANCED
         )
     }
     suspend fun save(settings: Preferences) {
@@ -41,6 +45,7 @@ class AppStore(private val context: Context) {
             it[theme] = settings.theme
             it[miles] = settings.miles
             it[sound] = settings.sound
+            it[mode] = settings.checkMode.name
         }
     }
     suspend fun setActive(value: Boolean) { context.dataStore.edit { it[active] = value } }

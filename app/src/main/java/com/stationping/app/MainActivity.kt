@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun start(destination: Destination, radius: Int, simulate: Boolean, speed: Double, accuracy: Float, outage: Boolean) {
         val intent = Intent(this, JourneyService::class.java).setAction("START")
-            .putExtra("name", destination.name).putExtra("lat", destination.latitude).putExtra("lon", destination.longitude)
+            .putExtra("code", destination.code).putExtra("name", destination.name).putExtra("lat", destination.latitude).putExtra("lon", destination.longitude)
             .putExtra("radius", radius * 1000.0).putExtra("simulate", simulate)
             .putExtra("speed", speed).putExtra("accuracy", accuracy).putExtra("outage", outage)
         if (simulate && BuildConfig.DEBUG) {

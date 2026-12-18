@@ -106,3 +106,14 @@ Visual direction B is selected. Refine destination selection and active alarm co
 
 After approval, record the selected reference images, color values, typography, spacing, component states and motion rules here. Include loading, empty, error and permission states.
 
+The approved travel expansion retains Editorial G. Train, Bus and Anywhere open timetable, area and manual searches. The bus destination shows its district and approximate coordinates.
+Train and Bus have separate search pages. Train rows lead with station codes. Recent destinations use serif names, transport icons, location details and a reuse arrow.
+The bottom bar switches among Train, Bus and Anywhere during setup. Each page retains its own selection and recent destinations. Hide navigation during an active journey or alarm. Include railway codes alongside names on setup, active and arrival screens.
+The Train tab opens directly to station search. Timetable is a separate read-only header action. Alarm setup uses station coordinates independently of train schedules.
+Use 24 dp corners on the radius panel and a filled Timetable action with a clock icon.
+Use the side profile of a streamlined electric train with a pantograph and a rectangular bus with two wheels in navigation and recent trips.
+The Timetable header action uses an unfilled clock and subdued text. Report a mistake opens a draft with editable train details, category and correction.
+The Train header now contains only the wordmark and Settings. Find your train stops sits below station search. The radius panel shares the 4 dp field shape and 1 dp outline, with cream text on #923F39 or #603030.
+Current palette supersedes earlier button colours. Enabled primary actions, radius panels and selected navigation indicators share brick #923F39 in light mode and rosewood #803C49 in dark mode. Use cream text, apricot secondary actions on midnight plum, and a black light-mode outline for Find your train stops.
+Location checks uses three selectable chips in Settings. Show the selected far interval and the shared 5-second approach rule with the preferred distance units.
+Change destination uses a full-width 48 dp minimum action row aligned with the destination text, a thin top rule and a trailing edit icon.

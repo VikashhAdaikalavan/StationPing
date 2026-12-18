@@ -45,3 +45,29 @@ Install dist/StationPing.apk for regular phone testing. This optimized build use
 ## User manual
 
 [Download the illustrated PDF](docs/StationPing-Guide.pdf) or save the [offline HTML guide](docs/StationPing-Guide.html) to your phone. The dist folder is generated locally and excluded from Git.
+
+## Train, Bus and Anywhere
+
+- **Train** searches offline stations by name or code. Enter MSB or Chennai Beach, select the station, set the radius and start the journey. No train number is required.
+- **Bus** searches Tamil Nadu and Karnataka by area name. Try Koramangala, check the district and coordinates, then choose a radius around the area centre. A bus may bypass that point. Use a larger radius if needed.
+- **Anywhere** accepts a name and decimal coordinates.
+
+All searches work offline. Timetable times never trigger the alarm. See DATA_SOURCES.md for attribution and limits.
+
+Use the bottom tabs to switch between Train, Bus and Anywhere. The optional Timetable button opens historical schedules for reference only. Browsing a schedule cannot select a destination or change the alarm.
+
+Under Timetable, tap Report a mistake. Choose a category, describe the correction and select Copy report or Review on GitHub. GitHub issues are public. Omit personal and ticket information.
+For private submissions, create a Formspree form, then set stationPingFormId in the local Gradle user properties and rebuild. Use the public form ID only. Without this setting the app offers the GitHub draft and clipboard. Test with an owner-controlled inbox before release.
+
+## Location checks
+
+Choose Settings → Location checks. The preference persists and applies during real journeys. Android controls actual delivery. The simulator keeps its own clock.
+
+| Mode | 50 km or more | 20–50 km | Under 20 km |
+|---|---:|---:|---:|
+| Frequent | 15 s | 10 s | 5 s |
+| Balanced (default) | 60 s | 30 s | 15 s |
+| Saver | 120 s | 60 s | 30 s |
+
+Initial acquisition and the last 10 km before the alarm boundary use 5-second requests in every mode. Longer intervals mean less frequent distance updates. Battery savings vary by device.
+Version 1.0.0 release preparation and signing continuity are documented in docs/RELEASE-1.0.0.md.

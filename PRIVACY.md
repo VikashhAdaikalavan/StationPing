@@ -9,3 +9,5 @@ The app uses Google Play services for fused location. Google Play services opera
 Location, notifications and vibration support the journey alarm. The app does not request permanent background location access. You can change permissions in Android settings or remove local data by clearing app storage or uninstalling.
 
 This draft requires the publisher's identity and contact details before store submission.
+Optional timetable reports use GitHub. Choosing Review on GitHub sends the entered train, category and correction to GitHub in a draft URL. Posting requires sign-in and makes the issue public. Copy report places the text on the device clipboard. No GPS position or journey history is automatically attached.
+When configured for Formspree, Send report shares only the entered train, category and suggested correction with Formspree and the form owner. Network requests expose the sender IP to the service. GPS tracking and station search work offline.

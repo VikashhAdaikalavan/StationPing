@@ -10,8 +10,11 @@ android {
         applicationId = "com.stationping.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        val form = providers.gradleProperty("stationPingFormId").orNull.orEmpty()
+        require(form.matches(Regex("[A-Za-z0-9]*")))
+        buildConfigField("String", "FORM_ID", "\"$form\"")
+        versionCode = 2
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -49,3 +52,4 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+

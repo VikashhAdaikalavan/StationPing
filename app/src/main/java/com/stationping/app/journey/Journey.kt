@@ -3,6 +3,9 @@ package com.stationping.app.journey
 import kotlin.math.*
 
 data class Destination(val name: String, val latitude: Double, val longitude: Double, val code: String = "") {
+    val displayName: String
+        get() = if (code.isBlank() || code.startsWith("Bus area")) name else "$code · $name"
+
     init {
         require(name.isNotBlank())
         require(validCoordinates(latitude, longitude))
@@ -87,12 +90,18 @@ class JourneyEngine {
     }
 }
 
-fun updateIntervalMillis(distance: Double, radius: Double): Long {
+enum class CheckMode(val label: String, val farSeconds: Long, val mediumSeconds: Long, val closeSeconds: Long) {
+    FREQUENT("Frequent", 15, 10, 5),
+    BALANCED("Balanced", 60, 30, 15),
+    SAVER("Saver", 120, 60, 30)
+}
+
+fun updateIntervalMillis(distance: Double, radius: Double, mode: CheckMode = CheckMode.BALANCED): Long {
     val boundary = distance - radius
     return when {
-        boundary < 10_000 -> 5_000
-        distance < 20_000 -> 15_000
-        distance < 50_000 -> 30_000
-        else -> 60_000
+        boundary <= 10_000 -> 5_000
+        distance < 20_000 -> mode.closeSeconds * 1000
+        distance < 50_000 -> mode.mediumSeconds * 1000
+        else -> mode.farSeconds * 1000
     }
 }

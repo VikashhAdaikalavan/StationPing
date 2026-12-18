@@ -34,6 +34,7 @@ class JourneyService : Service() {
     private lateinit var store: AppStore
     private lateinit var alarm: AlarmPlayer
     private lateinit var client: FusedLocationProviderClient
+    private var checkMode = CheckMode.BALANCED
     private var lastInterval = 0L
     private var startedAt = 0L
     private var simulation: Job? = null
@@ -62,6 +63,17 @@ class JourneyService : Service() {
         manager.createNotificationChannel(NotificationChannel("alarm", "Arrival alarm", NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(null, null)
         })
+        scope.launch {
+            store.preferences.map { it.checkMode }.distinctUntilChanged().collect { mode ->
+                events.send {
+                    checkMode = mode
+                    val trip = engine.journey
+                    if (!stopping && trip.state == TripState.TRACKING && !trip.simulated && trip.distanceMeters != null) {
+                        requestLocations(updateIntervalMillis(trip.distanceMeters, trip.radiusMeters, mode))
+                    }
+                }
+            }
+        }
         scope.launch { for (event in events) {
             try { event() } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -108,7 +120,8 @@ class JourneyService : Service() {
 
     private suspend fun begin(intent: Intent) {
         val destination = Destination(intent.getStringExtra("name") ?: "Destination",
-            intent.getDoubleExtra("lat", Double.NaN), intent.getDoubleExtra("lon", Double.NaN))
+            intent.getDoubleExtra("lat", Double.NaN), intent.getDoubleExtra("lon", Double.NaN),
+            intent.getStringExtra("code").orEmpty())
         val simulated = BuildConfig.DEBUG && intent.getBooleanExtra("simulate", false)
         startedAt = SystemClock.elapsedRealtime()
         publish(engine.start(destination, intent.getDoubleExtra("radius", 5000.0), simulated))
@@ -159,7 +172,7 @@ class JourneyService : Service() {
                 JourneySession.state.value = journey.copy(message = "Audio unavailable. Check alarm volume and audio settings.")
             }
         } else if (journey.monitoring && !journey.simulated && journey.distanceMeters != null) {
-            requestLocations(updateIntervalMillis(journey.distanceMeters, journey.radiusMeters))
+            requestLocations(updateIntervalMillis(journey.distanceMeters, journey.radiusMeters, checkMode))
         }
     }
 
@@ -174,9 +187,9 @@ class JourneyService : Service() {
         lastInterval = interval
         client.removeLocationUpdates(callback)
         client.requestLocationUpdates(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, interval)
-            .setMinUpdateIntervalMillis(2000).setMaxUpdateDelayMillis(0).build(), callback, Looper.getMainLooper())
+            .setMinUpdateIntervalMillis(if (interval <= 5000) 2000 else interval / 2).setMaxUpdateDelayMillis(0).build(), callback, Looper.getMainLooper())
             .addOnFailureListener { events.trySend {
-                if (engine.journey.monitoring && !stopping) {
+                if (engine.journey.monitoring && !stopping && lastInterval == interval) {
                     publish(engine.interrupt("Location tracking could not start."))
                     finish()
                 }
@@ -187,8 +200,8 @@ class JourneyService : Service() {
         JourneySession.state.value = journey
         if (JourneySession.running.value) {
             val text = when (journey.state) {
-                TripState.ALARM_TRIGGERED -> "Approaching your destination"
-                TripState.TRACKING -> "%.1f km to %s".format((journey.distanceMeters ?: 0.0) / 1000, journey.destination?.name)
+                TripState.ALARM_TRIGGERED -> "Approaching " + journey.destination?.displayName
+                TripState.TRACKING -> "%.1f km to %s".format((journey.distanceMeters ?: 0.0) / 1000, journey.destination?.displayName)
                 TripState.LOCATION_UNAVAILABLE -> "Waiting for a fresh location"
                 else -> "Finding your location"
             }

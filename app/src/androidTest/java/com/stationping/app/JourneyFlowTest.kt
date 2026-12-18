@@ -25,7 +25,7 @@ class JourneyFlowTest {
     )
 
     @Test fun manual_destination_simulation_arrival_and_dismissal() {
-        compose.onNodeWithText("Enter coordinates manually").performScrollTo().performClick()
+        compose.onNodeWithText("Anywhere").performClick()
         compose.onNodeWithText("Destination name").performTextInput("Test destination")
         compose.onNodeWithText("Latitude (−90 to 90)").performTextInput("12.318946")
         compose.onNodeWithText("Longitude (−180 to 180)").performTextInput("76.646013")
@@ -52,6 +52,91 @@ class JourneyFlowTest {
         }
     }
 
+    @Test fun bus_area_selects_the_intended_district() {
+        compose.onNodeWithText("Bus").performClick()
+        compose.onNodeWithText("Area, village or town").performTextInput("Koramangala")
+        val district = "Bangalore Urban, Karnataka"
+        awaitText(district)
+        compose.onNodeWithText(district).performScrollTo().performClick()
+        awaitText("Bus area · " + district)
+        capture("bus-selected.png")
+        compose.onNodeWithText("Change destination").performClick()
+        compose.onNodeWithText("Area, village or town").assertExists()
+    }
+
+    private fun chooseBeach() {
+        compose.onNodeWithText("Train number or name").assertDoesNotExist()
+        compose.onNodeWithText("Station name or code").performTextInput("msb")
+        awaitText("CHENNAI BEACH")
+        compose.onNodeWithText("CHENNAI BEACH").performScrollTo().performClick()
+        awaitText("MSB · CHENNAI BEACH")
+        compose.onNodeWithText("Start journey").assertIsEnabled()
+    }
+
+    @Test fun timetable_is_read_only_and_preserves_alarm() {
+        chooseBeach()
+        compose.onNodeWithContentDescription("Increase radius").performClick()
+        compose.onNodeWithText("Find your train stops").performClick()
+        compose.onNodeWithText("Train number or name").performTextInput("12001")
+        awaitText("Bhopal-New Delhi")
+        compose.onNodeWithText("Bhopal-New Delhi Shatabdi Express").performScrollTo().performClick()
+        awaitText("JHANSI JN")
+        compose.onNodeWithText("BPL · BHOPAL JN").assertExists()
+        compose.onNodeWithText("Origin · Dep 14:40", substring = true).assertExists()
+        compose.onNodeWithText("SUW · ", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("JHS · JHANSI JN").assertHasNoClickAction()
+        compose.onNodeWithText("NDLS · NEW DELHI").assertExists()
+        capture("train-timetable.png")
+        compose.onNodeWithText("Report a mistake").performScrollTo().performClick()
+        compose.onNodeWithText("12001").assertExists()
+        compose.onNodeWithText("Review on GitHub").assertIsNotEnabled()
+        compose.onNodeWithText("Stops").performClick()
+        compose.onNodeWithText("Suggested correction").performTextInput("Check the stop at JHS")
+        compose.onNodeWithText("Review on GitHub").assertIsEnabled()
+        capture("report-mistake.png")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
+        compose.onNodeWithText("MSB · CHENNAI BEACH").assertExists()
+        compose.onNodeWithText("6.0 km").assertExists()
+    }
+
+    @Test fun chennai_beach_code_survives_tab_switch() {
+        capture("train-home.png")
+        chooseBeach()
+        compose.onNodeWithText("Bus").performClick()
+        compose.onNodeWithText("Bus destination").assertExists()
+        compose.onNodeWithText("Train").performClick()
+        compose.onNodeWithText("MSB · CHENNAI BEACH").assertExists()
+        capture("train-selected.png")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Dark").performClick()
+        compose.waitForIdle()
+        capture("settings-dark.png")
+        compose.onNodeWithContentDescription("Back").performClick()
+        capture("train-dark.png")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("System").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test fun location_mode_survives_settings_reopen() {
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Saver").performScrollTo().performClick()
+        awaitText("Every 120 seconds")
+        compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Saver").assertIsSelected()
+        capture("location-checks.png")
+        compose.onNodeWithText("Balanced").performClick()
+        awaitText("Every 60 seconds")
+    }
+
+    private fun awaitText(text: String) {
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun capture(name: String) {
         compose.waitForIdle()
         // Compose idleness does not include the system activity transition animation.
@@ -64,3 +149,7 @@ class JourneyFlowTest {
         image.recycle()
     }
 }
+
+
+
+

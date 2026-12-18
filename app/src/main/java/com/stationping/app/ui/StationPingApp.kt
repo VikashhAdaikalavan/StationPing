@@ -1,6 +1,9 @@
 package com.stationping.app.ui
 
 import android.app.NotificationManager
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
@@ -52,9 +55,11 @@ import java.util.Locale
 
 private val Cream = Color(0xFFFFF3D4)
 private val Ink = Color(0xFF142448)
-private val Coral = Color(0xFFB93827)
+private val Brick = Color(0xFF923F39)
+private val Rosewood = Color(0xFF803C49)
+private val Apricot = Color(0xFFFFB28E)
 private val Peach = Color(0xFFFFD6BC)
-private val Sky = Color(0xFFC5E7F0)
+private val FieldShape = RoundedCornerShape(4.dp)
 private val Teal = Color(0xFF167568)
 private val Editorial = FontFamily(
     Font(R.font.instrument_serif),
@@ -70,18 +75,37 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
     val journey by JourneySession.state.collectAsStateWithLifecycle()
     val running by JourneySession.running.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf("home") }
-    var destination by rememberSaveable(stateSaver = listSaver<Destination?, String>(
+    var tab by rememberSaveable { mutableStateOf("Train") }
+    val searchState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val placeSaver = listSaver<Destination?, String>(
         save = { if (it == null) emptyList() else listOf(it.name, it.latitude.toString(), it.longitude.toString(), it.code) },
         restore = { if (it.isEmpty()) null else Destination(it[0], it[1].toDouble(), it[2].toDouble(), it[3]) }
-    )) { mutableStateOf(null) }
+    )
+    val train = rememberSaveable(stateSaver = placeSaver) { mutableStateOf<Destination?>(null) }
+    val bus = rememberSaveable(stateSaver = placeSaver) { mutableStateOf<Destination?>(null) }
+    val custom = rememberSaveable(stateSaver = placeSaver) { mutableStateOf<Destination?>(null) }
+    var destination by when (tab) {
+        "Train" -> train
+        "Bus" -> bus
+        else -> custom
+    }
     var radius by rememberSaveable { mutableIntStateOf(5) }
     LaunchedEffect(settings.radiusKm) { radius = settings.radiusKm }
     val dark = settings.theme == "Dark" || (settings.theme == "System" && isSystemInDarkTheme())
-    val colors = if (dark) darkColorScheme(background = Color.Black, surface = Color.Black,
-        onBackground = Cream, onSurface = Cream, primary = Color(0xFFFFA18B), onPrimary = Ink,
-        secondaryContainer = Color(0xFF203B43), onSecondaryContainer = Cream)
-    else lightColorScheme(background = Cream, surface = Cream, onBackground = Ink, onSurface = Ink,
-        primary = Coral, onPrimary = Color.White, secondaryContainer = Sky, onSecondaryContainer = Ink)
+    val colors = if (dark) darkColorScheme(
+        background = Color(0xFF100F17), surface = Color(0xFF100F17),
+        onBackground = Cream, onSurface = Cream, onSurfaceVariant = Color(0xFFDBC8C3),
+        primary = Apricot, onPrimary = Color(0xFF321B20),
+        primaryContainer = Color(0xFF34212E), onPrimaryContainer = Cream,
+        secondary = Apricot, secondaryContainer = Rosewood, onSecondaryContainer = Cream,
+        tertiary = Color(0xFF81D8C4), outline = Color(0xFFC48D84),
+        outlineVariant = Color(0xFF64424B), surfaceVariant = Color(0xFF382831),
+        surfaceContainer = Color(0xFF241924), surfaceContainerHighest = Color(0xFF49323C)
+    ) else lightColorScheme(
+        background = Cream, surface = Cream, onBackground = Ink, onSurface = Ink,
+        primary = Brick, onPrimary = Cream, primaryContainer = Peach, onPrimaryContainer = Ink,
+        secondaryContainer = Brick, onSecondaryContainer = Cream, tertiary = Teal
+    )
     val context = LocalContext.current
     val view = LocalView.current
     SideEffect {
@@ -93,7 +117,7 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
     }
     val testPlayer = remember { AlarmPlayer(context) }
     var testing by remember { mutableStateOf(false) }
-    LaunchedEffect(page) { testPlayer.stop(); testing = false }
+    LaunchedEffect(page, tab) { testPlayer.stop(); testing = false }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -105,16 +129,18 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
     DisposableEffect(Unit) { onDispose { testPlayer.stop() } }
     BackHandler(page != "home") { page = "home" }
     val scroll = rememberScrollState()
+    val screenScope = rememberCoroutineScope()
     val screenKey = when {
         journey.state == TripState.ALARM_TRIGGERED && running -> "alarm"
         page == "settings" -> "settings"
         journey.active && running -> "active"
         else -> page
     }
-    LaunchedEffect(screenKey) { scroll.scrollTo(0) }
+    LaunchedEffect(screenKey, tab, destination) { scroll.scrollTo(0) }
     MaterialTheme(colorScheme = colors) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
-            Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(scroll)
+            Column(Modifier.safeDrawingPadding().imePadding()) {
+            Column(Modifier.weight(1f).verticalScroll(scroll)
                 .padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (page != "home") IconButton(onClick = { page = "home" }) {
@@ -130,19 +156,16 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                 when {
                     journey.state == TripState.ALARM_TRIGGERED && running -> {
                         Heading("Approaching your destination")
-                        Text(journey.destination?.name.orEmpty(), fontFamily = Editorial, fontSize = 38.sp)
+                        Text(journey.destination?.displayName.orEmpty(), fontFamily = Editorial, fontSize = 38.sp)
                         Text("Alarm triggered at " + distance(journey.distanceMeters, settings.miles), fontSize = 20.sp)
                         if (journey.message.isNotBlank()) Text(journey.message)
                         Spacer(Modifier.height(48.dp))
                         Primary("Stop alarm") { context.startService(Intent(context, JourneyService::class.java).setAction("STOP")) }
                     }
+                    page == "timetable" -> TimetablePage()
                     page == "settings" -> SettingsScreen(settings, model::save)
                     journey.active && running -> ActiveJourney(journey, settings.miles) {
                         context.startService(Intent(context, JourneyService::class.java).setAction("CANCEL"))
-                    }
-                    page == "search" || page == "coordinates" -> DestinationSearch(stations, databaseError, page == "coordinates") {
-                        destination = it
-                        page = "home"
                     }
                     else -> {
                         if (journey.state == TripState.INTERRUPTED || (settings.interrupted && !running)) {
@@ -151,17 +174,42 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                         }
                         if (journey.state == TripState.COMPLETED) Text("Journey completed. Ready for your next stop.")
                         if (journey.state == TripState.CANCELLED) Text("Journey cancelled.")
-                        Column(Modifier.fillMaxWidth().background(if (dark) Color(0xFF271C18) else Peach)
-                            .padding(16.dp)) {
-                            Heading(destination?.name ?: "Where are\nyou heading?")
-                            destination?.code?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                        val selected = destination
+                        if (selected == null) {
+                            searchState.SaveableStateProvider(tab) {
+                                when (tab) {
+                                    "Train" -> DestinationSearch(stations, databaseError, false, { page = "timetable" }) { train.value = it }
+                                    "Bus" -> BusPage { bus.value = it }
+                                    else -> DestinationSearch(stations, databaseError, true) { custom.value = it }
+                                }
+                            }
+                        } else {
+                            Column(Modifier.fillMaxWidth().background(colors.primaryContainer, FieldShape).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
+                                Text(when (tab) {
+                                    "Train" -> "Train destination"
+                                    "Bus" -> "Bus destination"
+                                    else -> "Custom destination"
+                                })
+                                Heading(selected.displayName)
+                                if (tab == "Bus") Text(selected.code)
+                                Spacer(Modifier.height(12.dp))
+                                HorizontalDivider(color = colors.primary.copy(alpha = .32f))
+                                TextButton(
+                                    onClick = { destination = null },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    shape = FieldShape,
+                                    contentPadding = PaddingValues(vertical = 8.dp)
+                                ) {
+                                    Text("Change destination", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                    Icon(Icons.Outlined.Edit, null, Modifier.size(19.dp))
+                                }
+                            }
                         }
-                        OutlinedButton(onClick = { page = "search" }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                            Icon(Icons.Outlined.Search, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (destination == null) "Search destination" else "Change destination")
-                        }
-                        Column(Modifier.fillMaxWidth().background(colors.secondaryContainer).padding(16.dp)) {
+                        if (selected != null && tab == "Train") FindStops { page = "timetable" }
+                        Surface(Modifier.fillMaxWidth(), shape = FieldShape, color = colors.secondaryContainer,
+                            contentColor = colors.onSecondaryContainer,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, colors.outline)) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                             Text("Alert radius", color = colors.onSecondaryContainer)
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween) {
@@ -170,16 +218,21 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                                 IconButton(onClick = { radius++ }, enabled = radius < 20) { Icon(Icons.Outlined.Add, "Increase radius") }
                             }
                         }
-                        if (settings.recents.isNotEmpty()) {
-                            Text("Recent destinations", fontWeight = FontWeight.Bold)
-                            settings.recents.take(3).forEach { recent ->
-                                TextButton(onClick = { destination = recent }, modifier = Modifier.fillMaxWidth()) {
-                                    Text(recent.name, modifier = Modifier.weight(1f))
-                                    Icon(Icons.Outlined.ChevronRight, null)
-                                }
+                        }
+                        val recents = settings.recents.filter {
+                            when {
+                                it.code.startsWith("Bus area") -> tab == "Bus"
+                                it.code.isBlank() -> tab == "Anywhere"
+                                else -> tab == "Train"
                             }
                         }
-                        TextButton(onClick = { page = "coordinates" }) { Text("Enter coordinates manually") }
+                        if (recents.isNotEmpty()) {
+                            RecentTrips(recents.take(3)) {
+                                destination = it
+                                screenScope.launch { scroll.animateScrollTo(0) }
+                            }
+                        }
+
                         TextButton(onClick = {
                             if (testing) testPlayer.stop() else testPlayer.start(settings.sound, settings.vibration)
                             testing = !testing
@@ -199,16 +252,37 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean) ->
                     }
                 }
             }
+            if (screenKey == "home" && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) {
+                HorizontalDivider()
+                NavigationBar(containerColor = colors.background, windowInsets = WindowInsets(0)) {
+                    listOf("Train", "Bus", "Anywhere").forEach { mode ->
+                        NavigationBarItem(selected = tab == mode, onClick = { tab = mode },
+                            label = { Text(mode) },
+                            icon = { Icon(when (mode) {
+                                "Train" -> ImageVector.vectorResource(R.drawable.ic_train_side)
+                                "Bus" -> ImageVector.vectorResource(R.drawable.ic_bus_side)
+                                else -> Icons.Outlined.Place
+                            }, null) })
+                    }
+                }
+            }
+            }
         }
     }
 }
 
-@Composable private fun Heading(text: String) {
+@Composable internal fun Heading(text: String) {
     Text(text, fontFamily = Editorial, fontStyle = FontStyle.Italic,
         fontSize = 42.sp, lineHeight = 46.sp)
 }
 @Composable private fun Primary(text: String, enabled: Boolean = true, action: () -> Unit) {
-    Button(onClick = action, enabled = enabled, shape = RoundedCornerShape(12.dp),
+    val palette = MaterialTheme.colorScheme
+    Button(onClick = action, enabled = enabled, shape = FieldShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = palette.secondaryContainer, contentColor = palette.onSecondaryContainer,
+            disabledContainerColor = palette.secondaryContainer.copy(alpha = .18f),
+            disabledContentColor = palette.onSurface.copy(alpha = .62f)
+        ),
         modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp)) { Text(text, fontSize = 19.sp) }
 }
 private fun distance(meters: Double?, miles: Boolean): String {
@@ -220,7 +294,7 @@ private fun distance(meters: Double?, miles: Boolean): String {
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = android.os.SystemClock.elapsedRealtime() } }
     if (journey.simulated) Text("Simulated journey", color = MaterialTheme.colorScheme.primary)
-    Heading(journey.destination?.name.orEmpty())
+    Heading(journey.destination?.displayName.orEmpty())
     HorizontalDivider()
     Text(distance(journey.distanceMeters, miles), fontFamily = Editorial, fontSize = 64.sp, lineHeight = 70.sp)
     val stale = journey.fix?.let { now - it.elapsedMillis > 30_000 } ?: false
@@ -229,6 +303,7 @@ private fun distance(meters: Double?, miles: Boolean): String {
     val initial = maxOf(journey.initialDistanceMeters ?: journey.radiusMeters * 2, journey.radiusMeters * 1.2)
     val fraction = (1 - (journey.distanceMeters ?: initial) / initial).toFloat().coerceIn(0f, 1f)
     val threshold = (1 - journey.radiusMeters / initial).toFloat().coerceIn(0f, 1f)
+    val progress = MaterialTheme.colorScheme.tertiary
     val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .25f)
     val accent = MaterialTheme.colorScheme.primary
     Canvas(Modifier.fillMaxWidth().height(32.dp).semantics {
@@ -238,8 +313,8 @@ private fun distance(meters: Double?, miles: Boolean): String {
         val width = size.width - inset * 2
         val center = size.height / 2
         drawLine(trackColor, Offset(inset, center), Offset(inset + width, center), 5.dp.toPx(), StrokeCap.Round)
-        drawLine(Teal, Offset(inset, center), Offset(inset + width * fraction, center), 5.dp.toPx(), StrokeCap.Round)
-        drawCircle(Teal, 7.dp.toPx(), Offset(inset + width * fraction, center))
+        drawLine(progress, Offset(inset, center), Offset(inset + width * fraction, center), 5.dp.toPx(), StrokeCap.Round)
+        drawCircle(progress, 7.dp.toPx(), Offset(inset + width * fraction, center))
         drawLine(accent, Offset(inset + width * threshold, center - 10.dp.toPx()),
             Offset(inset + width * threshold, center + 10.dp.toPx()), 3.dp.toPx())
     }
@@ -263,13 +338,13 @@ private fun distance(meters: Double?, miles: Boolean): String {
         shape = RoundedCornerShape(12.dp)) { Text("Cancel journey", fontSize = 18.sp) }
 }
 
-@Composable private fun DestinationSearch(stations: List<Destination>, error: String, initialManual: Boolean, select: (Destination) -> Unit) {
+@Composable private fun DestinationSearch(stations: List<Destination>, error: String, initialManual: Boolean, timetable: () -> Unit = {}, select: (Destination) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var latitude by rememberSaveable { mutableStateOf("") }
     var longitude by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
-    var manual by rememberSaveable { mutableStateOf(initialManual) }
-    Heading(if (manual) "Coordinates" else "Find your stop")
+    val manual = initialManual
+    Heading(if (manual) "Coordinates" else "Where should we wake you?")
     if (manual) {
         OutlinedTextField(name, { name = it }, label = { Text("Destination name") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(latitude, { latitude = it }, label = { Text("Latitude (−90 to 90)") }, modifier = Modifier.fillMaxWidth())
@@ -280,16 +355,16 @@ private fun distance(meters: Double?, miles: Boolean): String {
         if ((latitude.isNotBlank() || longitude.isNotBlank()) && !valid) Text("Enter a name and valid latitude and longitude.")
         Primary("Use destination", valid) { select(Destination(name.trim(), lat!!, lon!!)) }
     } else {
-        OutlinedTextField(query, { query = it }, label = { Text("Station name or code") }, singleLine = true,
+        OutlinedTextField(query, { query = it }, label = { Text("Station name or code") }, shape = FieldShape, singleLine = true,
             modifier = Modifier.fillMaxWidth())
-        TextButton(onClick = { manual = true }) { Text("Enter coordinates manually") }
+        FindStops(timetable)
         if (error.isNotBlank()) Text(error)
         val matches = remember(query, stations) {
             if (query.isBlank()) emptyList() else stations.filter {
                 it.name.contains(query.trim(), true) || it.code.contains(query.trim(), true)
-            }.take(25)
+            }.sortedBy { !it.code.equals(query.trim(), true) }.take(25)
         }
-        if (query.isNotBlank() && matches.isEmpty()) Text(if (stations.isEmpty()) "Loading station list…" else "No matching stations. Try a code or enter coordinates.")
+        if (query.isNotBlank() && matches.isEmpty()) Text(if (stations.isEmpty()) "Loading station list…" else "No matching stations. Try another station name or code.")
         matches.forEach { station ->
             TextButton(onClick = { select(station) }, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f)) {
@@ -329,6 +404,26 @@ private fun distance(meters: Double?, miles: Boolean): String {
         listOf("System", "Light", "Dark").forEach { theme ->
             FilterChip(selected = settings.theme == theme, onClick = { save(settings.copy(theme = theme)) }, label = { Text(theme) })
         }
+    }
+    HorizontalDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Location checks", fontWeight = FontWeight.Bold)
+        Text("Choose how often to request your location. Saver checks less often to conserve battery.",
+            style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CheckMode.entries.forEach { mode ->
+                FilterChip(selected = settings.checkMode == mode,
+                    onClick = { save(settings.copy(checkMode = mode)) },
+                    label = { Text(mode.label) })
+            }
+        }
+        val mode = settings.checkMode
+        val threshold = if (settings.miles) "31 mi" else "50 km"
+        val near = if (settings.miles) "6.2 mi" else "10 km"
+        Text("Every ${mode.farSeconds} seconds at $threshold or farther. Checks speed up as you approach.",
+            style = MaterialTheme.typography.bodyMedium)
+        Text("All modes request 5-second checks within $near of the alarm boundary. Android may vary delivery.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     HorizontalDivider()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -407,4 +502,54 @@ private fun distance(meters: Double?, miles: Boolean): String {
         }
     }
 }
+
+
+
+@Composable private fun RecentTrips(items: List<Destination>, choose: (Destination) -> Unit) {
+    Column {
+        Text("Recent destinations", fontFamily = Editorial, fontSize = 28.sp)
+        Spacer(Modifier.height(10.dp))
+        items.forEach { place ->
+            val bus = place.code.startsWith("Bus area")
+            val rail = !bus && place.code.isNotBlank()
+            val accent = if (bus) Peach else if (rail) Apricot else Color(0xFFABE1CE)
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().clickable { choose(place) }.padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(46.dp).background(accent, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    Icon(when {
+                        bus -> ImageVector.vectorResource(R.drawable.ic_bus_side)
+                        rail -> ImageVector.vectorResource(R.drawable.ic_train_side)
+                        else -> Icons.Outlined.Place
+                    }, null, tint = Color(0xFF142448))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(place.name, fontFamily = Editorial, fontSize = 23.sp)
+                    Text(when {
+                        bus -> place.code.substringBeforeLast(" · ")
+                        rail -> "Train · " + place.code
+                        else -> "Coordinates · %.4f, %.4f".format(place.latitude, place.longitude)
+                    }, style = MaterialTheme.typography.bodySmall)
+                }
+                Icon(Icons.Outlined.NorthEast, "Use destination", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun FindStops(open: () -> Unit) {
+    val palette = MaterialTheme.colorScheme
+    OutlinedButton(onClick = open, shape = FieldShape,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (palette.background == Cream) Color.Black else palette.outline),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp)) {
+        Icon(ImageVector.vectorResource(R.drawable.ic_train_side), null)
+        Spacer(Modifier.width(12.dp))
+        Text("Find your train stops", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+        Icon(Icons.Outlined.ChevronRight, null)
+    }
+}
+
 
