@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
@@ -23,8 +24,13 @@ import com.stationping.app.journey.Destination
 import kotlinx.coroutines.*
 
 @Composable
-internal fun TimetablePage() {
-    Heading("Train timetable")
+internal fun TimetablePage(onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth().offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+        }
+        Heading("Train timetable")
+    }
     Text("For quick checks only. Stops and times come from older offline data and may have changed. Check IRCTC before travel to confirm your train stops at your destination.")
     val context = LocalContext.current
     var unavailable by remember { mutableStateOf(false) }

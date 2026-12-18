@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -174,9 +173,6 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
             Column(Modifier.fillMaxSize().then(capture).verticalScroll(scroll).windowInsetsPadding(bottomInset)
                 .padding(horizontal = 24.dp).padding(bottom = 24.dp + clearance), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (page == "timetable") IconButton(onClick = { page = "home" }) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
-                    }
                     Text("Station", fontFamily = Editorial, fontWeight = FontWeight.Bold, fontSize = 25.sp)
                     Text("Ping", color = colors.primary, fontFamily = Editorial, fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Bold, fontSize = 25.sp)
@@ -192,7 +188,7 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                         Spacer(Modifier.height(48.dp))
                         Primary("Stop alarm") { context.startService(Intent(context, JourneyService::class.java).setAction("STOP")) }
                     }
-                    page == "timetable" -> TimetablePage()
+                    page == "timetable" -> TimetablePage { page = "home" }
                     page == "settings" -> {
                         SettingsScreen(settings, model::save)
                         UpdateSettings(updates, running)
