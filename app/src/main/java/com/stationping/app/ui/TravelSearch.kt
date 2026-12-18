@@ -25,6 +25,7 @@ import kotlinx.coroutines.*
 @Composable
 internal fun TimetablePage() {
     Heading("Train timetable")
+    Text("For quick checks only. Stops and times come from older offline data and may have changed. Check IRCTC before travel to confirm your train stops at your destination.")
     val context = LocalContext.current
     var unavailable by remember { mutableStateOf(false) }
     OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
@@ -42,6 +43,7 @@ internal fun TimetablePage() {
 @Composable
 internal fun BusPage(select: (Destination) -> Unit) {
     Heading("Bus destination")
+    Text("Tamil Nadu and Karnataka · Alarm distance is measured from an approximate area centre. Check the district and coordinates.")
     TravelSearch(select)
 }
 
@@ -54,13 +56,6 @@ private fun TravelSearch(selectArea: ((Destination) -> Unit)? = null) {
     var filter by rememberSaveable { mutableStateOf("") }
     val term = query.trim()
 
-    Text(if (bus) "Tamil Nadu and Karnataka · Alarm distance is measured from an approximate area centre. Check the district and coordinates."
-        else "Historical timetable. Indian Railways may change stops and times. Confirm with IRCTC before travel.")
-    if (!bus) {
-        var reporting by rememberSaveable { mutableStateOf(false) }
-        TravelAction("Report a mistake") { reporting = true }
-        if (reporting) MistakeDialog(number.ifBlank { term.take(60) }) { reporting = false }
-    }
     if (number.isEmpty()) {
         OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             label = { Text(if (bus) "Area, village or town" else "Train number or name") })
@@ -161,6 +156,11 @@ private fun TravelSearch(selectArea: ((Destination) -> Unit)? = null) {
         }
     }
     Text(if (bus) "Adapted from GeoNames · geonames.org · CC BY 4.0" else "DataMeet Railways · CC0")
+    if (!bus) {
+        var reporting by rememberSaveable { mutableStateOf(false) }
+        TravelAction("Report a mistake") { reporting = true }
+        if (reporting) MistakeDialog(number.ifBlank { term.take(60) }) { reporting = false }
+    }
 }
 
 @Composable

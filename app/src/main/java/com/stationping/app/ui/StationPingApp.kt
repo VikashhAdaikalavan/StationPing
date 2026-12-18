@@ -486,7 +486,7 @@ private fun distance(meters: Double?, miles: Boolean): String {
                 }
             }
         }
-        Text("Station coordinates from DataMeet (CC0). Confirm the selected stop before starting.", fontSize = 13.sp)
+        Text("Offline station list for quick checks only. Confirm your train stops at your destination on IRCTC. Station coordinates from DataMeet (CC0).", fontSize = 13.sp)
     }
 }
 
