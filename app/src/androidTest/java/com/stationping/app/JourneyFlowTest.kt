@@ -77,7 +77,7 @@ class JourneyFlowTest {
     }
 
     @Test fun manual_destination_simulation_arrival_and_dismissal() {
-        compose.onNodeWithText("Anywhere").performClick()
+        compose.onNodeWithContentDescription("Anywhere").performClick()
         compose.onNodeWithText("Destination name").performTextInput("Test destination")
         compose.onNodeWithText("Latitude (−90 to 90)").performTextInput("12.318946")
         compose.onNodeWithText("Longitude (−180 to 180)").performTextInput("76.646013")
@@ -111,7 +111,7 @@ class JourneyFlowTest {
     }
 
     @Test fun bus_area_selects_the_intended_district() {
-        compose.onNodeWithText("Bus").performClick()
+        compose.onNodeWithContentDescription("Bus").performClick()
         compose.onNodeWithText("Area, village or town").performTextInput("Koramangala")
         val district = "Bangalore Urban, Karnataka"
         awaitText(district)
@@ -161,9 +161,9 @@ class JourneyFlowTest {
     @Test fun chennai_beach_code_survives_tab_switch() {
         capture("train-home.png")
         chooseBeach()
-        compose.onNodeWithText("Bus").performClick()
+        compose.onNodeWithContentDescription("Bus").performClick()
         compose.onNodeWithText("Bus destination").assertExists()
-        compose.onNodeWithText("Train").performClick()
+        compose.onNodeWithContentDescription("Train").performClick()
         compose.onNodeWithText("MSB · CHENNAI BEACH").assertExists()
         capture("train-selected.png")
         compose.onNodeWithText("Start journey").performScrollTo()

@@ -120,3 +120,7 @@ Change destination uses a full-width 48 dp minimum action row aligned with the d
 Version 1.0.1 uses 52 dp minimum secondary actions with peach or plum fills, accent outlines, aligned icons and labels. A play or stop symbol shows the available test alarm action. External settings use a northeast arrow.
 Version 1.0.2 replaces boxed secondary actions with underlined Instrument Serif italics. Settings use aligned rows, trailing chevrons and fine rules. Reserve solid fills for primary actions and stopping an active alarm.
 The official railway enquiry uses a full-width outlined capsule. Station results put exact codes and names ahead of prefixes and spelling suggestions.
+
+## Bell Pin launcher icon
+
+Approved concept A uses a cream pin, red bell, gold clapper and two ringing arcs on brick red. Android supplies the launcher mask. The monochrome version uses a bell cutout for notifications and themed icons.

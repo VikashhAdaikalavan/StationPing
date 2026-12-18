@@ -15,6 +15,9 @@ import android.media.RingtoneManager
 import android.app.Activity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -155,8 +158,6 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                     Text("Station", fontFamily = Editorial, fontWeight = FontWeight.Bold, fontSize = 25.sp)
                     Text("Ping", color = colors.primary, fontFamily = Editorial, fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Bold, fontSize = 25.sp)
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { page = "settings" }) { Icon(Icons.Outlined.Settings, "Settings") }
                 }
                 HorizontalDivider(color = colors.onSurface.copy(alpha = .35f))
                 when {
@@ -285,17 +286,46 @@ fun StationPingApp(start: (Destination, Int, Boolean, Double, Float, Boolean, Lo
                     }
                 }
             }
-            if (screenKey == "home" && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) {
-                HorizontalDivider()
-                NavigationBar(containerColor = colors.background, windowInsets = WindowInsets(0)) {
-                    listOf("Train", "Bus", "Anywhere").forEach { mode ->
-                        NavigationBarItem(selected = tab == mode, onClick = { tab = mode },
-                            label = { Text(mode) },
-                            icon = { Icon(when (mode) {
-                                "Train" -> ImageVector.vectorResource(R.drawable.ic_train_side)
-                                "Bus" -> ImageVector.vectorResource(R.drawable.ic_bus_side)
-                                else -> Icons.Outlined.Place
-                            }, null) })
+            if (screenKey in listOf("home", "settings", "active") &&
+                WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) {
+                val pill = RoundedCornerShape(50)
+                val itemColors = NavigationBarItemDefaults.colors()
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    shape = pill,
+                    color = colors.background,
+                    border = BorderStroke(1.dp, if (dark) colors.outlineVariant else colors.primary),
+                    shadowElevation = 4.dp
+                ) {
+                    Row(Modifier.selectableGroup().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        val modes = if (journey.active && running) listOf(tab, "Settings")
+                            else listOf("Train", "Bus", "Anywhere", "Settings")
+                        modes.forEach { mode ->
+                            val selected = if (page == "settings") mode == "Settings" else tab == mode
+                            Box(
+                                Modifier.weight(1f).height(48.dp).clip(pill)
+                                    .selectable(selected, role = androidx.compose.ui.semantics.Role.Tab) {
+                                        if (mode == "Settings") page = "settings"
+                                        else {
+                                            tab = mode
+                                            page = "home"
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) Box(
+                                    Modifier.size(58.dp, 36.dp).background(itemColors.selectedIndicatorColor, pill)
+                                        .then(if (dark) Modifier else Modifier.border(1.dp, colors.primary, pill))
+                                )
+                                Icon(when (mode) {
+                                    "Train" -> ImageVector.vectorResource(R.drawable.ic_train_side)
+                                    "Bus" -> ImageVector.vectorResource(R.drawable.ic_bus_side)
+                                    "Settings" -> Icons.Outlined.Settings
+                                    else -> Icons.Outlined.Place
+                                }, contentDescription = mode, modifier = Modifier.size(24.dp),
+                                    tint = if (selected) itemColors.selectedIconColor else itemColors.unselectedIconColor)
+                            }
+                        }
                     }
                 }
             }
